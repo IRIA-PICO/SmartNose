@@ -3,10 +3,13 @@
 Responsable: Persona 2 (Lucía Díez).
 Funciones públicas: ninguna (tests de pytest).
 """
+import numpy as np
+import pandas as pd
 import pytest
 
 from src.contracts import FEATURE_COLUMNS, METRIC_KEYS
-from src.training import cargar_modelo, entrenar, guardar_modelo
+from src.training import (calcular_pesos, cargar_modelo, entrenar, entrenar_concentracion,
+                          guardar_modelo)
 
 
 def crear_config(modelo):
@@ -64,3 +67,37 @@ def test_guardar_y_cargar_modelo(datos_sinteticos, tmp_path):
 
     X = datos_sinteticos[FEATURE_COLUMNS]
     assert list(recargado.predict(X)) == list(pipeline.predict(X))
+
+
+def test_los_pesos_dan_mas_importancia_a_lo_reciente():
+    lotes = pd.Series([1, 1, 3, 3])
+    pesos = calcular_pesos(lotes)
+    assert list(pesos) == [0.5, 0.5, 1.5, 1.5] #la media es 1
+
+
+def test_entrenar_ponderando_cambia_el_modelo(datos_sinteticos):
+    config = crear_config("logreg")
+    normal, _ = entrenar(datos_sinteticos, config)
+    config["ponderar_recientes"] = True
+    ponderado, _ = entrenar(datos_sinteticos, config)
+
+    coeficientes_normal = normal.named_steps["modelo"].coef_
+    coeficientes_ponderado = ponderado.named_steps["modelo"].coef_
+    assert not np.allclose(coeficientes_normal, coeficientes_ponderado)
+
+
+def test_entrenar_concentracion(datos_sinteticos):
+    for nombre in ["ridge", "rf"]:
+        pipeline, metricas = entrenar_concentracion(datos_sinteticos, crear_config(nombre))
+        assert metricas["n_train"] == 240
+        assert metricas["n_test"] == 120
+        assert metricas["mae"] >= 0
+        assert len(pipeline.predict(datos_sinteticos[FEATURE_COLUMNS].head(5))) == 5
+
+
+def test_la_concentracion_se_aprende_si_esta_en_las_features(datos_sinteticos):
+    datos = datos_sinteticos.copy()
+    datos["feature_1"] = datos["concentration"] #se mete la respuesta en una feature a proposito
+    _, metricas = entrenar_concentracion(datos, crear_config("rf"))
+    assert metricas["mae"] < 1
+    assert metricas["mae"] < metricas["mae_referencia"]
