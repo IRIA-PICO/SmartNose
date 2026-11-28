@@ -1,10 +1,10 @@
 """Métricas en el formato común.
 
 Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: calcular_metricas(y_real, y_pred).
+Funciones públicas: calcular_metricas(y_real, y_pred), calcular_error(y_real, y_pred).
 """
 import numpy as np
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, mean_absolute_error
 
 from src.contracts import GAS_NAMES
 
@@ -47,3 +47,9 @@ def calcular_metricas(y_real, y_pred):
         "matriz_confusion": matriz.tolist(),
     }
     return metricas
+
+
+def calcular_error(y_real, y_pred):
+    """Devuelve el error absoluto medio (MAE), en las mismas unidades que los datos (ppmv)."""
+    mae = mean_absolute_error(y_real, y_pred)
+    return float(mae)
