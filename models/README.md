@@ -20,7 +20,7 @@ from src.contracts import CLEAN_DATA_PATH
 from src.training import entrenar, guardar_modelo
 
 datos = pd.read_parquet(CLEAN_DATA_PATH)
-config = {"modelo": "svm", "params": {}, "lotes_train": [1, 2, 3, 4, 5, 6, 7, 8, 9], "lotes_test": [10]}
+config = {"modelo": "svm", "params": {"C": 10, "gamma": 0.01}, "lotes_train": [1, 2, 3, 4, 5, 6, 7, 8, 9], "lotes_test": [10]}
 
 pipeline, metricas = entrenar(datos, config)
 guardar_modelo(pipeline)
@@ -30,14 +30,16 @@ guardar_modelo(pipeline)
 
 | Dato | Valor |
 |---|---|
-| Modelo | SVM (`SVC` con sus parámetros de partida) |
+| Modelo | SVM (`SVC` con C=10 y gamma=0,01) |
 | Preprocesado | log firmada y `StandardScaler`, dentro del pipeline |
 | Lotes de train | 1 a 9 (10.310 mediciones) |
 | Lote de test | 10 (3.600 mediciones) |
 | Semilla | `RANDOM_STATE = 42` (en `src/contracts.py`) |
-| Resultado en el lote 10 | accuracy 0,693 y F1 macro 0,694 |
+| Resultado en el lote 10 | accuracy 0,709 y F1 macro 0,704 |
 
-Se eligió el SVM porque tenía el mejor F1 macro en E1 (train con los lotes 1 a 3, test en el 4). Este modelo no ofrece
+Se eligió el SVM porque tenía el mejor F1 macro en E1 (train con los lotes 1 a 3, test en el 4). Los parámetros (C y gamma)
+se eligieron con validación hacia delante en los lotes 3 a 9, sin usar el lote 10 (sección 6.6 del notebook). Con los
+parámetros de partida el resultado en el lote 10 era de 0,693 de accuracy y 0,694 de F1 macro. Este modelo no ofrece
 probabilidades (no tiene `predict_proba`), así que en la API ese campo debe ir como `None`.
 
 El modelo conoce las mediciones de los lotes 1 a 9, así que acertar en ellas no sirve para evaluarlo.
