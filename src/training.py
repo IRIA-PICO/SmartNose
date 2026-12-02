@@ -8,6 +8,7 @@ Funciones públicas: crear_modelo(nombre, params), entrenar(datos, config),
 from pathlib import Path
 
 import joblib
+from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import Pipeline
@@ -55,8 +56,12 @@ def entrenar(datos, config):
         "params": dict con parámetros del modelo ({} para no cambiar ninguno)
         "lotes_train": lista de lotes para entrenar
         "lotes_test": lista de lotes para evaluar (posteriores a los de train)
-    y esta opcional:
+    y estas opcionales:
         "ponderar_recientes": True para dar más peso a los lotes recientes
+        "columnas": lista de features a usar (por ejemplo, los sensores elegidos)
+        "pca": número de componentes de un PCA entre el preprocesado y el modelo
+    Con "columnas" o "pca" el pipeline ya no recibe las 128 features, así que solo
+    sirven para comparar: el modelo que usa la API se entrena sin ellas.
 
     Devuelve (pipeline, metricas): el Pipeline completo ya entrenado
     (preprocesado + modelo) y un dict con las claves de contracts.METRIC_KEYS.
@@ -65,14 +70,16 @@ def entrenar(datos, config):
     """
     train, test = dividir_por_lotes(datos, config["lotes_train"], config["lotes_test"]) #por lotes para no entrenar con el futuro
 
-    X_train, y_train = separar_xy(train) #128 features y codigo del gas
-    X_test, y_test = separar_xy(test)
+    columnas = config.get("columnas") #None usa las 128 features
+    X_train, y_train = separar_xy(train, columnas) #features y codigo del gas
+    X_test, y_test = separar_xy(test, columnas)
 
     modelo = crear_modelo(config["modelo"], config["params"])
-    pipeline = Pipeline([
-        ("preproceso", crear_preprocesador()), #dentro del pipeline para que solo aprenda de train
-        ("modelo", modelo),
-    ])
+    pasos = [("preproceso", crear_preprocesador())] #dentro del pipeline para que solo aprenda de train
+    if config.get("pca"):
+        pasos.append(("pca", PCA(n_components=config["pca"], random_state=RANDOM_STATE)))
+    pasos.append(("modelo", modelo))
+    pipeline = Pipeline(pasos)
     if config.get("ponderar_recientes", False):
         pesos = calcular_pesos(train["batch"])
         pipeline.fit(X_train, y_train, modelo__sample_weight=pesos) #modelo__ manda los pesos al paso "modelo"

@@ -6,7 +6,7 @@ Proyecto final de Analítica de Datos para la Industria. Entrega: **19 de diciem
 
 Flujo previsto: notebook + funciones de `src/` → Streamlit → API BentoML local (por HTTP).
 
-**Estado:** carga de datos, análisis exploratorio (PCA, correlaciones, atípicos, deriva por sensor, importancia de sensores) y preprocesado listos; el análisis está en el notebook y en cinco pestañas nuevas de *Sensor Explorer*. Todavía no hay modelos ni predicciones.
+**Estado:** carga de datos, análisis exploratorio (PCA, correlaciones, atípicos, deriva por sensor, importancia de sensores) y preprocesado listos; el análisis está en el notebook y en cinco pestañas nuevas de *Sensor Explorer*. Modelos y deriva también están en el notebook (secciones 4 a 7): comparación de modelos con curvas ROC, ajuste de parámetros, deriva temporal, reentrenamiento y modelo final guardado en `models/`.
 
 ## Primera vez: crear el entorno
 Necesitas Git y **Python 3.12**. El entorno se llama `nose`. Cada una crea el suyo: la carpeta no se sube a git.
@@ -46,7 +46,7 @@ Más información sobre el dataset en [data/README.md](data/README.md). **Los no
 | Persona | Parte | Archivos |
 |---|---|---|
 | 1. Lucía Barañano | Datos y EDA | `data_loader.py`, `preprocessing.py`, `exploratory_analysis.py`, `eda_plots.py`, `app/components/eda_panels.py`, notebook (secciones 0-3) |
-| 2. Lucía Díez | Modelos y deriva | `training.py`, `evaluation.py`, `drift_analysis.py`, modelos, notebook |
+| 2. Lucía Díez | Modelos y deriva | `training.py`, `evaluation.py`, `drift_analysis.py`, `optimizacion.py`, modelos, notebook (secciones 4-7) |
 | 3. Iria | Streamlit | `Home.py`, páginas 1, 2 y 3 |
 | 4. Ane | BentoML e integración | `api/service.py`, `api_client.py`, página 4, tests, README |
 
