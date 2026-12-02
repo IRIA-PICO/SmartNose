@@ -5,7 +5,7 @@ Funciones públicas: SmartNoseAPI.predict(features).
 Uso: bentoml serve api.service:SmartNoseAPI
 """
 
-#* LA API (se ejecuta en puerto 3123)
+#* LA API (por defecto en el puerto 3000; Ane la ejecuta en el 3123)
 
 import numpy as np
 import pandas as pd
@@ -15,7 +15,8 @@ from bentoml.exceptions import InvalidArgument
 from src.contracts import CLEAN_DATA_PATH, FEATURE_COLUMNS, GAS_NAMES, N_FEATURES
 from src.training import cargar_modelo
 
-#! PARA LANZAR API --> bentoml serve api.service:SmartNoseAPI --port 3123
+#! PARA LANZAR API --> bentoml serve api.service:SmartNoseAPI
+#! API DE ANE (solo en su ordenador, puerto 3123) --> bentoml serve api.service:SmartNoseAPI --port 3123
 
 # Lotes con los que se entrenó el modelo final.
 # El rango "normal" de cada variable se calcula solo con ellos.
