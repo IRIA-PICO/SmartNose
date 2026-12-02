@@ -19,6 +19,22 @@ CIAN = "#4FC9F0"
 NARANJA = "#FF8A4C"
 VERDE = "#B6F06A"
 
+ROJO = "#FF5C6C"
+AMARILLO = "#FFD45C"
+
+# Colores de las 4 estrategias de deriva (paleta comprobada para daltonismo sobre el fondo oscuro).
+# Además del color, cada una tiene su símbolo y su tipo de línea.
+ESTRATEGIAS = {
+    "fijo": {"nombre": "Modelo fijo", "color": "#E8743B", "simbolo": "circle", "linea": "solid",
+             "texto": "Se entrena una vez y no se vuelve a tocar."},
+    "reentrenado": {"nombre": "Reentrenado", "color": "#1FA8D8", "simbolo": "square", "linea": "solid",
+                    "texto": "Antes de cada lote aprende de todos los anteriores."},
+    "reciente": {"nombre": "Solo reciente", "color": "#9A6BF0", "simbolo": "diamond", "linea": "dash",
+                 "texto": "Antes de cada lote aprende solo de los 3 anteriores."},
+    "ponderado": {"nombre": "Ponderado", "color": "#6FAE2E", "simbolo": "triangle-up", "linea": "dot",
+                  "texto": "Usa todos los anteriores y da más peso a los recientes."},
+}
+
 FUENTE = "DM Sans, Helvetica, Arial, sans-serif"
 
 COLORES_GAS = {
@@ -32,6 +48,9 @@ COLORES_GAS = {
 ORDEN_GASES = list(COLORES_GAS.keys())
 
 ESCALA_CIAN = [[0.0, TARJETA], [0.5, "#1F6F8F"], [1.0, CIAN]]
+# Para mapas con números encima: el extremo es más oscuro para que el texto blanco se lea
+ESCALA_CIAN_TEXTO = [[0.0, TARJETA], [0.5, "#1B5873"], [1.0, "#16809F"]]
+ESCALA_DIVERGENTE_TEXTO = [[0.0, "#B4561F"], [0.5, TARJETA], [1.0, "#16809F"]]
 ESCALA_DIVERGENTE = [[0.0, NARANJA], [0.5, TARJETA], [1.0, CIAN]]
 
 

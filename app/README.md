@@ -17,7 +17,7 @@ Importante: si la lanzas desde otra carpeta, Streamlit no encuentra `.streamlit/
     app/components/theme.py    colores de la presentación y plantilla de Plotly
     app/components/ui.py       CSS + piezas: cabecera(), fila_kpis(), nota(), grafico()...
     app/components/datos.py    cargar_datos() con caché y nombres de sensores ("S03 · ΔR")
-    app/components/eda_panels.py  paneles de análisis (PCA, correlaciones, atípicos, deriva, sensores): Lucía B.
+    app/components/modelos.py  entrenamientos con caché y gráficos de Drift Monitor y Model Lab\n    app/components/eda_panels.py  paneles de análisis (PCA, correlaciones, atípicos, deriva, sensores): Lucía B.
     app/assets/                logo e icono
 
 Toda página nueva empieza igual:
@@ -31,3 +31,12 @@ Toda página nueva empieza igual:
 - Por eso `cargar_datos()` lleva `@st.cache_data`: el Parquet se lee una sola vez.
 - Los gráficos van con `grafico(fig)` (usa `theme=None` para que Streamlit no cambie nuestros colores).
 - `128 features = 16 sensores × 8 características`: `feature_1..8` son del sensor 1, `feature_9..16` del 2...
+
+## Drift Monitor y Model Lab
+No implementan algoritmos de entrenamiento: llaman a `src/training.py` y `src/drift_analysis.py`.
+Las curvas ROC se dibujan en la app a partir de las puntuaciones del pipeline ya entrenado.
+
+La primera vez que se calcula la deriva tarda (SVM, medio minuto; Random Forest, 2-3 minutos; regresión
+logística, unos 8 minutos). Se guarda en la caché de disco de Streamlit, así que **antes de la defensa
+conviene abrir en ese mismo ordenador las combinaciones que se vayan a enseñar**. Si cambian los datos o
+`src/`, se recalcula. Para borrarla: `streamlit cache clear`.

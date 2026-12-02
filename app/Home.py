@@ -33,7 +33,7 @@ with izquierda:
 with derecha:
     nota(
         "Una nariz electrónica reconoce gases con <b>16 sensores químicos</b>. Con el tiempo "
-        "esos sensores <b>envejecen</b> y su señal cambia: es la <b>deriva</b>. SmartNose vigila "
+        "esos sensores <b>envejecen</b> y su señal cambia: es la <b>deriva</b>. SmartNose analiza "
         "cuándo el modelo deja de acertar y comprueba si reentrenarlo lo arregla.",
         titulo="La idea",
     )
@@ -57,7 +57,7 @@ pasos = [
     ("02", "Reaccionan 16 sensores", "La resistencia de cada sensor cambia al contacto con el gas."),
     ("03", "Se forma una huella", "Cada gas deja un patrón distinto en las 128 variables."),
     ("04", "El modelo reconoce", "Un clasificador aprende a qué gas pertenece cada huella."),
-    ("05", "Vigilamos la deriva", "Medimos lote a lote si sigue acertando… o si debe avisar."),
+    ("05", "Vigilamos la deriva", "Medimos lote a lote si sigue acertando y si reentrenarlo ayuda."),
 ]
 tarjetas = "".join(
     f'<div class="sn-tarjeta sn-paso"><div class="num">{num}</div>'
@@ -75,13 +75,13 @@ modulos = [
      "estado": ("Operativo", "ok"), "quien": "Iria"},
     {"pagina": "pages/2_Drift_Monitor.py", "icono": "📉", "nombre": "Drift Monitor",
      "texto": "Rendimiento del modelo lote a lote: ¿cuándo empieza a fallar?",
-     "estado": ("En desarrollo", "dev"), "quien": "Iria · usa los resultados de Lucía D."},
+     "estado": ("Operativo", "ok"), "quien": "Iria · usa src/drift_analysis.py"},
     {"pagina": "pages/3_Model_Lab.py", "icono": "🧪", "nombre": "Model Lab",
-     "texto": "Elige algoritmo y parámetros, entrena y compara métricas.",
-     "estado": ("En desarrollo", "dev"), "quien": "Iria · usa src/training.py"},
+     "texto": "Entrena, ajusta parámetros, mira curvas ROC y compara modelos.",
+     "estado": ("Operativo", "ok"), "quien": "Iria · usa src/training.py"},
     {"pagina": "pages/4_Live_Prediction.py", "icono": "⚡", "nombre": "Live Prediction",
      "texto": "Envía una medición a la API de BentoML y muestra el gas predicho.",
-     "estado": ("Modelo listo", "ok") if hay_modelo else ("Esperando modelo", "pend"),
+     "estado": ("En desarrollo", "dev") if hay_modelo else ("Falta el modelo", "pend"),
      "quien": "Ane"},
 ]
 columnas = st.columns(len(modulos))
