@@ -12,7 +12,7 @@ La página no calcula nada de IA: todo pasa por src/api_client.py, que habla con
 """
 
 #* Plantilla de la APP (se ejecuta en localhost:8501) -> apartado de "Live Prediction" de la app de Streamlit.
-#* - No calcula nada de IA: solo pide cosas a tu API a través de api_client y enseña lo que vuelve.
+#* - No calcula nada de IA (no contiene el modelo): solo pide cosas a tu API a través de api_client y enseña lo que vuelve.
 # Abrir la app: run app/Home.py mientras runa la API (bentoml serve api.service:SmartNoseAPI)
 
 import pandas as pd
