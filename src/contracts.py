@@ -13,7 +13,7 @@ MODELS_DIR = ROOT_DIR / "models"
 MODEL_PATH = MODELS_DIR / "smartnose_pipeline.joblib"
 
 RANDOM_STATE = 42
-API_URL = "http://localhost:3000"
+API_URL = "http://localhost:3123" # SOLO MI PUERTO, NO SUBIR A MAIN !!!
 
 N_BATCHES = 10
 N_FEATURES = 128
