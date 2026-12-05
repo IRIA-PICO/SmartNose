@@ -2,10 +2,14 @@
 
 Responsable: Persona 3 (Iria).
 Todo sale de la presentación del Grupo 15. Si quieres cambiar un color,
-cámbialo SOLO aquí y se actualiza en toda la app.
+cámbialo SOLO aquí y se actualiza en toda la app. Los colores de los gases están en
+src/eda_plots.py, porque también los usa el notebook.
 """
 import plotly.graph_objects as go
 import plotly.io as pio
+
+from src.eda_plots import COLORES_GAS  # colores de los gases: un solo sitio para la app y el notebook
+from src.exploratory_analysis import ORDEN_GASES  # orden de los códigos: 1 Acetona ... 6 Tolueno
 
 FONDO = "#0B0D13"
 FONDO_PANEL = "#10141E"
@@ -37,15 +41,6 @@ ESTRATEGIAS = {
 
 FUENTE = "DM Sans, Helvetica, Arial, sans-serif"
 
-COLORES_GAS = {
-    "Etanol": "#FF6FA8",
-    "Etileno": "#B58CFF",
-    "Amoníaco": "#4FC9F0",
-    "Acetaldehído": "#FF8A4C",
-    "Acetona": "#B6F06A",
-    "Tolueno": "#FFD45C",
-}
-ORDEN_GASES = list(COLORES_GAS.keys())
 
 ESCALA_CIAN = [[0.0, TARJETA], [0.5, "#1F6F8F"], [1.0, CIAN]]
 # Para mapas con números encima: el extremo es más oscuro para que el texto blanco se lea

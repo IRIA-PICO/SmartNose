@@ -13,26 +13,12 @@ RAIZ = Path(__file__).resolve().parents[2]
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
-from src.contracts import CLEAN_DATA_PATH, MODEL_PATH, N_FEATURES  # noqa: E402
+from src.contracts import CLEAN_DATA_PATH, MODEL_PATH  # noqa: E402
+# Sensores y características: se usan los de src/preprocessing.py (antes había una copia aquí)
+from src.preprocessing import CARACTERISTICAS, N_CARACTERISTICAS, N_SENSORES, columna  # noqa: E402,F401
+from src.preprocessing import nombre_legible as _nombre_feature  # noqa: E402
 
-CARACTERISTICAS = {
-    1: "ΔR estacionario",
-    2: "ΔR normalizado",
-    3: "Subida EMA α=0,001",
-    4: "Subida EMA α=0,01",
-    5: "Subida EMA α=0,1",
-    6: "Bajada EMA α=0,001",
-    7: "Bajada EMA α=0,01",
-    8: "Bajada EMA α=0,1",
-}
-N_CARACTERISTICAS = len(CARACTERISTICAS)
-N_SENSORES = N_FEATURES // N_CARACTERISTICAS
-
-
-def columna(sensor, caracteristica):
-    """Devuelve el nombre de la columna: columna(2, 1) -> "feature_9"."""
-    numero = (sensor - 1) * N_CARACTERISTICAS + caracteristica
-    return f"feature_{numero}"
+OTRAS_COLUMNAS = {"concentration": "Concentración (ppmv)", "batch": "Lote", "gas_name": "Gas"}
 
 
 def nombre_legible(nombre_columna):
@@ -40,13 +26,7 @@ def nombre_legible(nombre_columna):
 
     Las columnas que no son features (batch, concentration...) también tienen nombre.
     """
-    otros = {"concentration": "Concentración (ppmv)", "batch": "Lote", "gas_name": "Gas"}
-    if nombre_columna in otros:
-        return otros[nombre_columna]
-    numero = int(nombre_columna.split("_")[1])
-    sensor = (numero - 1) // N_CARACTERISTICAS + 1
-    caracteristica = (numero - 1) % N_CARACTERISTICAS + 1
-    return f"S{sensor:02d} · {CARACTERISTICAS[caracteristica]}"
+    return OTRAS_COLUMNAS.get(nombre_columna) or _nombre_feature(nombre_columna)
 
 
 @st.cache_data(show_spinner="Cargando mediciones...")
@@ -65,5 +45,5 @@ def cargar_datos():
 
 
 def modelo_disponible():
-    """True si ya existe el pipeline entrenado que usará la API."""
+    """True si ya se ha entrenado el modelo final (python scripts/train_final_model.py)."""
     return MODEL_PATH.exists()

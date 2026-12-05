@@ -21,14 +21,14 @@ import streamlit as st
 
 from components import theme as t
 from components.datos import N_SENSORES, cargar_datos, columna
-from components.ui import cabecera, configurar_pagina, etiqueta, fila_kpis, grafico, nota
+from components.ui import cabecera, configurar_pagina, etiqueta, fila_kpis, grafico, nota, resultado_gas
 from src.api_client import ErrorAPI, ErrorConexion, api_disponible, predecir, predecir_tabla
-from src.contracts import API_URL, FEATURE_COLUMNS, GAS_NAMES
+from src.contracts import API_URL, FEATURE_COLUMNS, GAS_NAMES, MODELO_FINAL
 
 # Para no tener la página esperando minutos, solo se predicen las primeras filas de un CSV
 MAX_FILAS_CSV = 1000
 # Los lotes con los que se entrenó el modelo final: acertar en ellos no demuestra nada
-LOTES_ENTRENAMIENTO = range(1, 10)
+LOTES_ENTRENAMIENTO = MODELO_FINAL["lotes_train"]
 
 configurar_pagina("Live Prediction")
 datos = cargar_datos()
@@ -39,17 +39,18 @@ with st.sidebar:
     if api_encendida:
         st.success(f"Conectada en {API_URL}")
     else:
-        st.error("API apagada")
-        st.caption("Arráncala en otra terminal:")
-        st.code("bentoml serve api.service:SmartNoseAPI", language="powershell")
-        st.caption(f"La app la busca en {API_URL} (se cambia en src/contracts.py).")
+        st.error(f"No se encuentra la API de SmartNose en {API_URL}")
+        st.caption("Lo más fácil: cierra la app y arranca todo (API y app) con una sola orden:")
+        st.code("python scripts/run_app.py", language="powershell")
+        st.caption("O arranca solo la API en otra terminal con bentoml serve api.service:SmartNoseAPI "
+                   "(si el puerto 3000 está ocupado, ver README).")
     st.button("Comprobar de nuevo")  # cualquier botón vuelve a ejecutar la página
 
 cabecera("04 - Predicción", "Predicción <em>BentoML</em>",
          "Elige una medición del dataset o sube un CSV, envíala a la API y mira el gas predicho.")
 
 if not api_encendida:
-    st.warning("La API no responde, así que de momento no se pueden hacer predicciones. "
+    st.warning("La API de SmartNose no responde, así que de momento no se pueden hacer predicciones. "
                "Mira la barra lateral para ver cómo arrancarla.")
 
 st.html('<div style="height:.6rem"></div>')
@@ -64,15 +65,7 @@ def mostrar_resultado(resultado, gas_real, lote, valores):
     """Pinta el resultado de una predicción: indicadores, avisos y detalle técnico."""
     predicho = resultado["gas_name"]
     acierto = predicho == gas_real
-    fila_kpis([
-        {"valor": predicho, "etiqueta": "gas predicho", "detalle": "lo que dice el modelo",
-         "color": color_del_gas(predicho)},
-        {"valor": gas_real, "etiqueta": "gas real", "detalle": "el que había en la medición",
-         "color": color_del_gas(gas_real)},
-        {"valor": "Acierto" if acierto else "Fallo", "etiqueta": "resultado",
-         "detalle": "predicho igual que el real" if acierto else "predicho distinto del real",
-         "color": t.VERDE if acierto else t.NARANJA},
-    ])
+    resultado_gas(predicho, gas_real, acierto)
     st.html('<div style="height:.8rem"></div>')
 
     if resultado["aviso_fuera_de_rango"]:
@@ -104,7 +97,9 @@ def mostrar_resultado(resultado, gas_real, lote, valores):
 
 
 # Las pestañas se declaran todas aquí: "with" las rellena después
-pestana_una, pestana_csv, pestana_info = st.tabs(["Una medición", "Subir CSV", "Cómo funciona"])
+pestana_una, pestana_csv, pestana_info = st.tabs(
+    [":material/science: Una medición", ":material/upload_file: Subir CSV", ":material/info: Cómo funciona"],
+    key="sn_pestanas")
 
 # ---------- Una medición ----------
 with pestana_una:

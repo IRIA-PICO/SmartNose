@@ -1,40 +1,39 @@
 """Servicio BentoML de SmartNose: recibe una medición y devuelve el gas predicho.
 
 Responsable: Persona 4 (Ane).
-Funciones públicas: SmartNoseAPI.predict(features).
-Uso: bentoml serve api.service:SmartNoseAPI
+Funciones públicas: SmartNoseAPI.predict(features), SmartNoseAPI.info().
+Uso: bentoml serve api.service:SmartNoseAPI   (puerto 3000; con otro puerto, ver README)
+Antes hay que entrenar y guardar el modelo: python scripts/train_final_model.py
 """
-
-#* LA API (por defecto en el puerto 3000; Ane la ejecuta en el 3123)
 
 import numpy as np
 import pandas as pd
 import bentoml
-from bentoml.exceptions import InvalidArgument
+from bentoml.exceptions import BentoMLException, InvalidArgument
+from bentoml.models import BentoModel
 
-from src.contracts import CLEAN_DATA_PATH, FEATURE_COLUMNS, GAS_NAMES, N_FEATURES
-from src.training import cargar_modelo
+from src.contracts import API_SERVICE_NAME, BENTO_MODEL_NAME, FEATURE_COLUMNS, GAS_NAMES, N_FEATURES
 
-#! PARA LANZAR API --> bentoml serve api.service:SmartNoseAPI
-#! API DE ANE (solo en su ordenador, puerto 3123) --> bentoml serve api.service:SmartNoseAPI --port 3123
-
-# Lotes con los que se entrenó el modelo final.
-# El rango "normal" de cada variable se calcula solo con ellos.
-LOTES_ENTRENAMIENTO = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+# Referencia al modelo guardado en BentoML (la última versión). Al declararla así,
+# "bentoml build" mete también el modelo dentro del paquete de la API.
+MODELO = BentoModel(f"{BENTO_MODEL_NAME}:latest")
 
 
-def calcular_rangos():
-    """Mínimo y máximo de cada una de las 128 variables en los lotes de entrenamiento.
+def cargar_modelo_final(referencia=MODELO):
+    """Carga del almacén de BentoML el pipeline, los rangos y los metadatos del modelo final.
 
-    Devuelve (minimos, maximos) como arrays de numpy, o (None, None) si no existe
-    la tabla limpia (entonces la API sigue funcionando, pero sin el aviso de rango).
+    Devuelve (pipeline, minimos, maximos, info). Los rangos son el mínimo y el máximo de cada
+    variable en los lotes de entrenamiento, guardados junto al modelo al entrenarlo.
     """
-    if not CLEAN_DATA_PATH.exists():
-        return None, None
-    datos = pd.read_parquet(CLEAN_DATA_PATH)
-    entrenamiento = datos[datos["batch"].isin(LOTES_ENTRENAMIENTO)]
-    valores = entrenamiento[FEATURE_COLUMNS]
-    return valores.min().to_numpy(), valores.max().to_numpy()
+    try:
+        modelo = referencia.resolve()
+    except BentoMLException:
+        raise RuntimeError(f"No hay ningún modelo {BENTO_MODEL_NAME} en BentoML. "
+                           "Entrénalo primero con: python scripts/train_final_model.py")
+    pipeline = bentoml.sklearn.load_model(modelo)
+    rangos = modelo.custom_objects["rangos"]
+    info = dict(modelo.info.metadata, version=str(modelo.tag))
+    return pipeline, np.array(rangos["minimos"]), np.array(rangos["maximos"]), info
 
 
 def validar_entrada(features):
@@ -54,11 +53,12 @@ def validar_entrada(features):
 
 @bentoml.service # convierte el codigo en un servicio al que se le pueden hacer peticiones HTTP
 class SmartNoseAPI:
+    modelo_bento = MODELO  # así BentoML sabe que este servicio necesita ese modelo
+
     def __init__(self):
         # Esto se ejecuta una sola vez, al arrancar la API: se carga el modelo
-        # (ya incluye el preprocesado) y se calculan los rangos de entrenamiento.
-        self.modelo = cargar_modelo()
-        self.minimos, self.maximos = calcular_rangos()
+        # (ya incluye el preprocesado) con sus rangos de entrenamiento y sus metadatos.
+        self.modelo, self.minimos, self.maximos, self.info_modelo = cargar_modelo_final()
 
     @bentoml.api # ventana donde llega la petición HTTP y se devuelve la respuesta
     def predict(self, features: list[float]) -> dict:
@@ -72,10 +72,7 @@ class SmartNoseAPI:
 
         # Aviso: True si alguna variable se sale del rango visto al entrenar.
         # Significa "medición poco habitual", NO "el modelo está fallando".
-        if self.minimos is None:
-            aviso = None
-        else:
-            aviso = bool(((valores < self.minimos) | (valores > self.maximos)).any())
+        aviso = bool(((valores < self.minimos) | (valores > self.maximos)).any())
 
         return {
             "gas": gas,
@@ -84,5 +81,9 @@ class SmartNoseAPI:
             "aviso_fuera_de_rango": aviso,
         }
 
-    #! Ahora sin el archivo src/api_client.py, la API solo devuelve el gas predicho y error 400 porque solo se mandó 1 medición!!
-    # -> ir a src/api_client.py
+    @bentoml.api
+    def info(self) -> dict:
+        """Dice quién responde. El cliente lo usa para comprobar que en esa dirección está
+        esta API y no otro programa que también conteste (por ejemplo, en el puerto 3000).
+        También dice qué modelo usa: versión, lotes de entrenamiento y resultado en el lote 10."""
+        return {"servicio": API_SERVICE_NAME, "n_features": N_FEATURES, "modelo": self.info_modelo}

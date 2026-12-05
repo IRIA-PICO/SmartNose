@@ -8,7 +8,7 @@ import streamlit as st
 
 from components import theme as t
 from components.datos import N_SENSORES, cargar_datos, modelo_disponible
-from components.ui import chips_gases, configurar_pagina, fila_kpis, nota, titulo_seccion
+from components.ui import chips_gases, configurar_pagina, fila_kpis, moleculas, nota, titulo_seccion
 
 configurar_pagina("Home")
 
@@ -26,9 +26,11 @@ def numero_es(n):
 izquierda, derecha = st.columns([3, 2], gap="large", vertical_alignment="center")
 with izquierda:
     st.html(
-        '<div class="sn-eyebrow">E3 · Grupo 15 · Analítica de datos para la industria</div>'
+        '<div class="sn-portada">' + moleculas() +
+        '<div class="sn-eyebrow">Grupo 15 · Analítica de datos para la industria</div>'
         '<div class="sn-hero">Smart<br><span>Nose</span></div>'
         '<div class="sn-pregunta">¿Hasta cuándo podemos fiarnos de una nariz electrónica?</div>'
+        '</div>'
     )
 with derecha:
     nota(
@@ -77,11 +79,11 @@ modulos = [
      "texto": "Rendimiento del modelo lote a lote: ¿cuándo empieza a fallar?",
      "estado": ("Operativo", "ok"), "quien": "Iria · usa src/drift_analysis.py"},
     {"pagina": "pages/3_Model_Lab.py", "icono": "🧪", "nombre": "Model Lab",
-     "texto": "Entrena, ajusta parámetros, mira curvas ROC y compara modelos.",
+     "texto": "Entrena, elige sensores o PCA, ajusta parámetros, mira curvas ROC y compara modelos.",
      "estado": ("Operativo", "ok"), "quien": "Iria · usa src/training.py"},
     {"pagina": "pages/4_Live_Prediction.py", "icono": "⚡", "nombre": "Live Prediction",
      "texto": "Envía una medición a la API de BentoML y muestra el gas predicho.",
-     "estado": ("En desarrollo", "dev") if hay_modelo else ("Falta el modelo", "pend"),
+     "estado": ("Operativo", "ok") if hay_modelo else ("Falta el modelo", "pend"),
      "quien": "Ane"},
 ]
 columnas = st.columns(len(modulos))

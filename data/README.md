@@ -41,7 +41,7 @@ Mediciones por lote (las columnas 1-6 son los códigos de gas de los archivos):
 | 9 | 61 | 55 | 100 | 75 | 78 | 101 | 470 |
 | 10 | 600 | 600 | 600 | 600 | 600 | 600 | 3600 |
 
-## Nombre de cada código de gas (duda resuelta, pendiente de confirmar por el equipo)
+## Nombre de cada código de gas (duda resuelta y confirmada por el equipo)
 El texto de la página de UCI dice: 1 Etanol, 2 Etileno, 3 Amoníaco, 4 Acetaldehído, 5 Acetona, 6 Tolueno.
 Pero las **tablas de recuentos por gas y lote** de UCI y de *Data in Brief* (Fonollosa et al., 2015) no cuadran con esa
 codificación. Si se comparan gas a gas con los archivos, las cifras solo coinciden así:

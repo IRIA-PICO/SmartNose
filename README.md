@@ -29,16 +29,42 @@ En la terminal (PowerShell):
 **Cada vez que abras una terminal nueva**, activa el entorno con `nose\Scripts\Activate.ps1`. Si cambia `requirements.txt`, repite `pip install -r requirements.txt`.
 
 ## Ejecución
-Todos los comandos se lanzan desde la raíz del proyecto, con el entorno `nose` activado.
+Todos los comandos se lanzan desde la raíz del proyecto, con el entorno `nose` activado (apartado anterior).
 
-1. Comprueba que has creado el entorno (apartado anterior).
-2. Descargar los datos: `python scripts/download_data.py`
-3. Preparar la tabla limpia: `python -m src.data_loader`
-4. Generar el modelo (no está en GitHub): ejecuta el código de [models/README.md](models/README.md). Crea `models/smartnose_pipeline.joblib`, que es el que usa la API.
-5. API (terminal 1): `bentoml serve api.service:SmartNoseAPI` → http://localhost:3000
-   Si el puerto 3000 está ocupado (por ejemplo, por Grafana), añade `--port 3123` y cambia `API_URL` en `src/contracts.py` solo en tu equipo, sin subir el cambio.
-6. App (terminal 2): `streamlit run app/Home.py`
-7. Tests: `python -m pytest` (los de datos reales se saltan si no has descargado `data/raw`; el de gráficos, si no tienes Plotly)
+### Forma rápida: una sola orden
+
+    python scripts/run_app.py
+
+Hace todo lo necesario y abre la app en el navegador:
+
+1. Si faltan, descarga los datos, crea la tabla limpia y entrena el modelo final (solo la primera vez, unos minutos).
+2. Elige un puerto para la API: el 3000 o, si lo usa otro programa, el siguiente libre.
+3. Arranca la API de BentoML y espera a que responda.
+4. Arranca la app de Streamlit ya conectada a esa API.
+
+Para pararlo todo, `Ctrl+C` en esa terminal.
+
+### Paso a paso (lo mismo, a mano)
+
+1. Descargar los datos: `python scripts/download_data.py`
+2. Preparar la tabla limpia: `python -m src.data_loader`
+3. Entrenar y guardar el modelo final (no está en GitHub): `python scripts/train_final_model.py`. Lo guarda en el
+   almacén de modelos de BentoML (con sus rangos y metadatos), que es lo que usa la API, y deja una copia en
+   `models/smartnose_pipeline.joblib` para el notebook y la app. Se comprueba con `bentoml models list`.
+4. API (terminal 1): `bentoml serve api.service:SmartNoseAPI` → http://localhost:3000
+5. App (terminal 2): `streamlit run app/Home.py`
+
+   **Si el puerto 3000 está ocupado** (por ejemplo, por Grafana), no hay que tocar el código: arranca la API en otro
+   puerto y dile a la app dónde está con la variable de entorno `SMARTNOSE_API_URL`, en la misma terminal en la que
+   lanzas la app (o los tests):
+
+       bentoml serve api.service:SmartNoseAPI --port 3123      # terminal 1
+       $env:SMARTNOSE_API_URL = "http://localhost:3123"        # terminal 2 (PowerShell)
+       streamlit run app/Home.py
+
+   En macOS/Linux: `SMARTNOSE_API_URL=http://localhost:3123 streamlit run app/Home.py`. La app solo da la API por
+   conectada si en esa dirección responde de verdad la API de SmartNose (endpoint `/info`).
+6. Tests: `python -m pytest` (los de datos reales se saltan si no has descargado `data/raw`; el de gráficos, si no tienes Plotly)
 
 Más información sobre el dataset en [data/README.md](data/README.md). **Los nombres de los códigos de gas se han corregido y el equipo lo ha confirmado (ver ese archivo).**
 
@@ -47,9 +73,9 @@ Más información sobre el dataset en [data/README.md](data/README.md). **Los no
 | Persona | Parte | Archivos |
 |---|---|---|
 | 1. Lucía Barañano | Datos y EDA | `data_loader.py`, `preprocessing.py`, `exploratory_analysis.py`, `eda_plots.py`, `app/components/eda_panels.py`, notebook (secciones 0-3) |
-| 2. Lucía Díez | Modelos y deriva | `training.py`, `evaluation.py`, `drift_analysis.py`, `optimizacion.py`, modelos, notebook (secciones 4-6) |
+| 2. Lucía Díez | Modelos y deriva | `training.py`, `evaluation.py`, `drift_analysis.py`, `optimizacion.py`, `scripts/train_final_model.py`, modelos, notebook (secciones 4-6) |
 | 3. Iria | Streamlit | `Home.py`, páginas 1, 2 y 3 |
-| 4. Ane | BentoML e integración | `api/service.py`, `src/api_client.py`, `app/pages/4_Live_Prediction.py`, `tests/test_api.py`, README, notebook (sección 7) |
+| 4. Ane | BentoML e integración | `api/service.py`, `bentofile.yaml`, `scripts/run_app.py`, `src/api_client.py`, `app/pages/4_Live_Prediction.py`, `tests/test_api.py`, README, notebook (sección 7) |
 
 - Iria no implementa algoritmos y Ane no reentrena: ambas usan lo que prepara la Persona 2.
 - Una sola persona integra el notebook (pendiente de decidir quién), para no tener conflictos en el `.ipynb`. Las demás ponen el código en `src/` y le pasan las celdas.
@@ -62,7 +88,8 @@ Definido en [src/contracts.py](src/contracts.py). Si cambia, se avisa a todo el 
 - **Entrenamiento:** `entrenar(datos, config)` recibe la tabla y un dict; devuelve un `Pipeline` de scikit-learn completo (escalado + modelo) y un dict de métricas.
 - **Métricas:** `{accuracy, macro_f1, f1_por_gas, matriz_confusion, n_train, n_test, train_batches, test_batches}`.
 - **Deriva:** `evolucion_por_lote(datos, config)` devuelve una tabla con `estrategia`, `lote`, `accuracy`, `macro_f1`.
-- **API:** entrada, lista de 128 floats en el orden de `FEATURE_COLUMNS`. Salida: `{gas, gas_name, probabilidades, aviso_fuera_de_rango}` (`probabilidades` solo si el modelo las ofrece). Usa el mismo pipeline guardado con joblib, sin reescalar a mano. `aviso_fuera_de_rango` es `True` si algún valor se sale del mínimo y el máximo de los lotes 1 a 9, con los que se entrenó el modelo. Indica una medición poco habitual, no que el modelo vaya a fallar.
+- **Modelo final:** `MODELO_FINAL` (configuración) y `BENTO_MODEL_NAME` (nombre en BentoML). Lo entrena `scripts/train_final_model.py`.
+- **API:** entrada, lista de 128 floats en el orden de `FEATURE_COLUMNS`. Salida: `{gas, gas_name, probabilidades, aviso_fuera_de_rango}` (`probabilidades` solo si el modelo las ofrece). Usa el pipeline completo guardado en BentoML, sin reescalar a mano. `aviso_fuera_de_rango` es `True` si algún valor se sale del mínimo y el máximo de los lotes 1 a 9, con los que se entrenó el modelo. Indica una medición poco habitual, no que el modelo vaya a fallar.
 
 ## Git
 **Trabajamos todas directamente en `main`, sin ramas ni pull requests.** Para que no haya conflictos, cada persona edita solo sus archivos (tabla de Reparto) y hace `git pull` antes de empezar y antes de subir.
@@ -96,21 +123,24 @@ Trabajo diario (en `main`):
 
 **No se hacen commits después del 19 de diciembre.**
 
-## Notas para más adelante (todavía sin implementar)
-- Escalar solo con datos de entrenamiento y dentro del `Pipeline`, para no filtrar información del futuro.
-- Respetar el orden temporal: nada de `train_test_split` aleatorio global; entrenar con lotes anteriores y evaluar en posteriores. Lo mismo al ajustar parámetros.
-- Usar macro-F1 y métricas por gas, no solo accuracy, por el desbalance y los gases ausentes. Decidir cómo calcular macro-F1 en los lotes sin tolueno (3, 4 y 5) y usar el mismo criterio en todo el proyecto.
-- No eliminar outliers a ciegas: pueden ser la propia deriva.
-- Distinguir la deriva real de los cambios en la mezcla de gases y concentraciones entre lotes.
-- Semillas fijas, versiones fijadas, rutas relativas y caché en Streamlit.
-- Colab: comprobar que las versiones de `requirements.txt` se instalan allí (puede pedir reiniciar el entorno).
+## Criterios de método (aplicados en todo el proyecto)
+- El escalado se ajusta solo con los datos de entrenamiento y va dentro del `Pipeline`, para no filtrar información del futuro.
+- Se respeta el orden temporal: nada de `train_test_split` aleatorio; se entrena con lotes anteriores y se evalúa en posteriores. Lo mismo al ajustar parámetros (validación hacia delante) y al elegir sensores.
+- Se usan macro-F1 y métricas por gas, no solo accuracy, por el desbalance. En los lotes sin tolueno (3, 4 y 5) el macro-F1 se calcula solo con los gases presentes.
+- No se eliminan outliers: pueden ser la propia deriva.
+- Se separa la deriva real de los cambios en la mezcla de gases y concentraciones entre lotes.
+- Semillas fijas (`RANDOM_STATE`), versiones fijadas en `requirements.txt`, rutas relativas y caché en Streamlit.
+- El notebook funciona también en Colab: la primera celda clona el repositorio e instala `requirements.txt`.
 
-## Experimentos previstos
-- **E1:** comparar regresión logística, Random Forest y SVM.
-- **E2:** entrenar con lotes antiguos y medir la caída en los posteriores.
-- **E3:** modelo fijo frente a modelo reentrenado periódicamente.
-- **Ampliación:** indicador de cambio de distribución.
-- **Extras si sobra tiempo:** reducir de 16 a 12/8/4 sensores y regresión de concentración.
+## Experimentos y dónde están
+| Experimento | Notebook | App |
+|---|---|---|
+| **E1:** comparar regresión logística, Random Forest y SVM | sección 4 | Model Lab |
+| **E2:** entrenar con lotes antiguos y medir la caída en los posteriores | sección 5 | Drift Monitor |
+| **E3:** modelo fijo frente a modelo reentrenado periódicamente | sección 6 | Drift Monitor |
+| **Ampliación:** indicador de cambio de distribución | secciones 5.3 y 5.4 | Drift Monitor |
+| **Extra:** reducir sensores y usar PCA | sección 4.5 | Sensor Explorer y Model Lab (Variables) |
+| **Extra:** estimar la concentración | secciones 4.7 y 6.5 | Model Lab ("Cuánto hay") |
 
 ## Pantallas de Streamlit
 1. **Sensor Explorer:** explorar las medidas.
@@ -134,23 +164,37 @@ Para usar `crear_preprocesador` en el entrenamiento: `Pipeline([("preproceso", c
 ## API y página Live Prediction (Persona 4)
 La API (`api/service.py`) recibe una medición y devuelve qué gas es. El cliente `src/api_client.py` es el que habla con ella, y la página *Live Prediction* de la app lo usa.
 
-**Antes de arrancarla** hace falta el modelo `models/smartnose_pipeline.joblib`. No está en GitHub: se genera con el código de [models/README.md](models/README.md).
+**Antes de arrancarla** hay que entrenar el modelo final con `python scripts/train_final_model.py`. El script guarda en
+el almacén de modelos de BentoML (`bentoml models list`), con una versión propia:
+- el pipeline completo (log firmada + `StandardScaler` + SVM),
+- el mínimo y el máximo de cada variable en los lotes 1 a 9 (para `aviso_fuera_de_rango`),
+- los metadatos: configuración, lotes y resultado en el lote 10.
+
+Así la API no necesita la tabla de datos para arrancar, y los rangos siempre son los del mismo entrenamiento que el
+modelo. Si no hay modelo, la API no arranca y el error dice qué comando ejecutar.
 
 **Qué recibe y qué devuelve**
 - Entrada: `POST /predict` con `{"features": [128 números]}`, de `feature_1` a `feature_128`, en orden y sin escalar (el modelo ya incluye el preprocesado).
 - Salida: `gas` (código), `gas_name`, `probabilidades` y `aviso_fuera_de_rango`.
 - `probabilidades` siempre es `None`, porque el SVM final no las calcula.
 - Si la medición es incorrecta (no son 128 números o hay valores vacíos), la API responde con un error 400 y un mensaje claro.
-- Si no existe la tabla limpia, la API sigue funcionando, pero `aviso_fuera_de_rango` sale como `None`.
+- `POST /info` devuelve `{"servicio": "SmartNose", "modelo": {...}}`: qué versión del modelo usa, con qué lotes se
+  entrenó y su resultado en el lote 10. El cliente lo usa para comprobar que en esa dirección está nuestra API y no
+  otro programa; si contesta otro programa, lanza `ErrorConexion` con un mensaje claro.
+
+**Empaquetarla (Bento):** `bentoml build` lee [bentofile.yaml](bentofile.yaml) y crea el paquete `smartnose_api`, con el
+código de la API, `src/`, el modelo y las librerías que necesita. Se arranca con `bentoml serve smartnose_api:latest` y se
+puede convertir en imagen de Docker con `bentoml containerize smartnose_api:latest` (esto último necesita Docker).
 
 **Probarla sin la app:** con la API arrancada, abre http://localhost:3000 (o el puerto que uses). BentoML trae una página para enviar peticiones a `/predict`.
 
 **Cliente** (`src/api_client.py`):
 - `predecir(features, url)`: predice una medición.
 - `predecir_tabla(tabla, url)`: predice cada fila de una tabla (por ejemplo, un CSV).
-- `api_disponible(url)`: dice si la API responde.
+- `api_disponible(url)`: dice si en esa dirección responde la API de SmartNose.
 - Si la API no responde lanzan `ErrorConexion`, y para cualquier otro problema `ErrorAPI`, con un mensaje listo para enseñar al usuario.
 
 **Página *Live Prediction*:** se elige un lote, un gas y una medición del dataset, se envía a la API y se ve el gas predicho junto al real. También se puede subir un CSV con las columnas `feature_1` a `feature_128` (máximo 1.000 filas) y descargar un CSV de ejemplo. El modelo se entrenó con los lotes 1 a 9, así que acertar en ellos no demuestra nada: para evaluarlo hay que usar el lote 10.
 
-**Tests:** `python -m pytest tests/test_api.py`. No necesitan la API arrancada, salvo uno de integración que se salta solo si no la encuentra.
+**Tests:** `python -m pytest tests/test_api.py tests/test_train_final_model.py`. No necesitan la API arrancada ni el
+modelo real (usan un almacén de BentoML temporal), salvo uno de integración que se salta solo si no encuentra la API.

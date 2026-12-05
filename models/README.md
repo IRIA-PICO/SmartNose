@@ -2,29 +2,22 @@
 
 **Responsable:** Persona 2 (Lucía Díez).
 
-En esta carpeta se guardan con joblib los pipelines completos (preprocesado y modelo). Al guardarlo todo junto, la API
-puede mandar las 128 features originales sin escalar nada a mano. Los `.joblib` no se suben a git, así que cada persona
-tiene que generar el suyo.
+El modelo final se entrena y se guarda con un script, desde la raíz del proyecto (antes hace falta la tabla limpia,
+ver el README principal):
 
-La API usará `smartnose_pipeline.joblib` (ver `MODEL_PATH` en `src/contracts.py`).
-
-## Cómo regenerar un modelo
-
-Primero hace falta la tabla limpia (ver el README principal). Después, desde la raíz del proyecto y con el entorno
-`nose`, se ejecuta este código en Python:
-
-```python
-import pandas as pd
-
-from src.contracts import CLEAN_DATA_PATH
-from src.training import entrenar, guardar_modelo
-
-datos = pd.read_parquet(CLEAN_DATA_PATH)
-config = {"modelo": "svm", "params": {"C": 10, "gamma": 0.01}, "lotes_train": [1, 2, 3, 4, 5, 6, 7, 8, 9], "lotes_test": [10]}
-
-pipeline, metricas = entrenar(datos, config)
-guardar_modelo(pipeline)
+```powershell
+python scripts/train_final_model.py
 ```
+
+El script usa la configuración `MODELO_FINAL` de `src/contracts.py` y guarda el modelo en dos sitios:
+
+- **En el almacén de modelos de BentoML** (`bentoml models list`), con el nombre `smartnose_gas` y una versión nueva cada
+  vez. Junto al pipeline guarda los rangos de los lotes 1 a 9 y los metadatos (configuración y resultado en el lote 10).
+  Esto es lo que usa la API, y lo que `bentoml build` mete en el paquete.
+- **En esta carpeta**, como `smartnose_pipeline.joblib` (ver `MODEL_PATH`), para el notebook y la app.
+
+Los dos son el pipeline completo (preprocesado y modelo), así que se le mandan las 128 features originales sin escalar
+nada a mano. Ninguno se sube a git: cada persona ejecuta el script en su ordenador.
 
 ## Modelo final
 

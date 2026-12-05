@@ -6,7 +6,7 @@ Todo se entrena con entrenar() y entrenar_concentracion() de src/training.py (Pe
 Esta página no guarda modelos: el que usa la API no se puede pisar desde aquí.
 
 Estructura:
-  1. Barra lateral: tarea, recetas, algoritmo, parámetros y lotes
+  1. Barra lateral: tarea, recetas, algoritmo, variables (sensores y PCA), parámetros y lotes
   2. Resultado del último experimento entrenado
   3. Vistas: diagnóstico, curvas ROC y umbral, ajuste de parámetros y comparación
 """
@@ -18,13 +18,14 @@ import streamlit as st
 from sklearn.metrics import auc, roc_curve
 
 from components import theme as t
-from components.datos import cargar_datos
+from components.datos import N_SENSORES, cargar_datos
 from components.modelos import (CODIGOS_GAS, MODELOS, clasificador, confusiones_principales, decimal,
                                 fig_f1_por_gas, fig_matriz_confusion, lista_lotes, miles, regresor,
                                 veces, version_datos)
 from components.ui import cabecera, configurar_pagina, etiqueta, fila_kpis, grafico, nota, titulo_seccion
 from src.contracts import GAS_NAMES
-from src.preprocessing import separar_xy
+from src.exploratory_analysis import importancia_sensores
+from src.preprocessing import columnas_de_sensores, seleccionar_sensores, sensor_y_caracteristica, separar_xy
 
 configurar_pagina("Model Lab", "🧪")
 datos = cargar_datos()
@@ -47,6 +48,10 @@ RECETAS = {
     "Modelo final (1–9 → 10)": (list(range(1, 10)), [10]),
 }
 
+# Cómo se eligen las variables (solo para "Qué gas es")
+TODOS, MEJORES, A_MANO = "Todos", "Los mejores", "A mano"
+SENSORES = list(range(1, N_SENSORES + 1))
+
 st.session_state.setdefault("lab_experimentos", [])
 st.session_state.setdefault("lab_train", [1, 2, 3])
 st.session_state.setdefault("lab_test", [4])
@@ -59,6 +64,34 @@ def texto_valor(valor):
 def texto_params(modelo, params):
     cambiados = [f"{k}={texto_valor(v)}" for k, v in params.items() if v != PARTIDA[modelo][k]]
     return ", ".join(cambiados) or "de partida"
+
+
+def texto_variables(config):
+    """Resumen de las variables de un experimento: "16 sensores", "4 sensores (1, 2, 5, 7) · PCA 10"."""
+    columnas = config.get("columnas")
+    if columnas is None:
+        texto = f"{N_SENSORES} sensores"
+    else:
+        sensores = sorted({sensor_y_caracteristica(c)[0] for c in columnas})
+        texto = f"{len(sensores)} sensores ({lista_lotes(sensores)})"
+    if config.get("pca"):
+        texto += f" · PCA {config['pca']}"
+    return texto
+
+
+@st.cache_data(show_spinner=False)
+def ranking_sensores(lotes_train, version):
+    """Importancia de cada sensor (ANOVA) calculada SOLO con los lotes de entrenamiento."""
+    return importancia_sensores(cargar_datos(), lotes=list(lotes_train))
+
+
+def columnas_elegidas(modo, n_mejores, a_mano, lotes_train):
+    """Lista de columnas para entrenar, o None para usar las 128."""
+    if modo == MEJORES and n_mejores < N_SENSORES:
+        return seleccionar_sensores(ranking_sensores(tuple(lotes_train), version), n_mejores)
+    if modo == A_MANO and 0 < len(a_mano) < N_SENSORES:
+        return columnas_de_sensores(sorted(a_mano))
+    return None
 
 
 def aplicar_receta():
@@ -80,6 +113,28 @@ with st.sidebar:
     catalogo = MODELOS if es_clasificacion else MODELOS_REGRESION
     modelo = st.selectbox("Algoritmo", list(catalogo), format_func=catalogo.get,
                           key=f"lab_modelo_{'clas' if es_clasificacion else 'reg'}")
+
+    # Fuera del formulario para que los controles aparezcan al momento al cambiar de opción
+    modo_variables, n_mejores, a_mano, usar_pca, n_pca = TODOS, N_SENSORES, SENSORES, False, 10
+    if es_clasificacion:
+        etiqueta("Variables")
+        modo_variables = st.segmented_control("Sensores", [TODOS, MEJORES, A_MANO], default=TODOS, required=True,
+                                              key="lab_modo_variables",
+                                              help="Menos sensores: una nariz más barata y sencilla. ¿Cuánto se pierde?")
+        if modo_variables == MEJORES:
+            n_mejores = st.slider("Cuántos sensores", 1, N_SENSORES, 8, key="lab_n_mejores",
+                                  help="Se ordenan por importancia (ANOVA) usando solo los lotes de "
+                                       "entrenamiento, para no mirar el test.")
+        elif modo_variables == A_MANO:
+            a_mano = st.pills("Sensores que se usan", SENSORES, selection_mode="multi", default=SENSORES,
+                              key="lab_sensores") or []
+            if not a_mano:
+                st.caption("Sin ningún sensor elegido se usan los 16.")
+        usar_pca = st.toggle("Comprimir con PCA", key="lab_usar_pca",
+                             help="Resume las variables en unas pocas componentes antes del modelo. "
+                                  "El PCA se ajusta solo con los lotes de entrenamiento.")
+        if usar_pca:
+            n_pca = st.slider("Componentes del PCA", 2, 40, 10, key="lab_n_pca")
 
     with st.form("lab_formulario", border=False):
         params = {}
@@ -126,6 +181,7 @@ def entrenar_experimento(config, es_clas):
     fila = {"Tarea": CLASIFICAR if es_clas else ESTIMAR,
             "Modelo": (MODELOS if es_clas else MODELOS_REGRESION)[config["modelo"]],
             "Parámetros": texto_params(config["modelo"], config["params"]),
+            "Variables": texto_variables(config),
             "Train": lista_lotes(config["lotes_train"]), "Test": lista_lotes(config["lotes_test"]),
             "Ponderado": "sí" if config.get("ponderar_recientes") else "no"}
     if not any(all(e[k] == v for k, v in fila.items()) for e in st.session_state.lab_experimentos):
@@ -145,6 +201,12 @@ if entrenar_ya or clave_actual not in st.session_state:
                   "lotes_train": sorted(lotes_train), "lotes_test": sorted(lotes_test)}
         if es_clasificacion:
             config["ponderar_recientes"] = ponderar
+            columnas = columnas_elegidas(modo_variables, n_mejores, a_mano, config["lotes_train"])
+            if columnas is not None:
+                config["columnas"] = columnas
+            if usar_pca:
+                # el PCA no puede tener más componentes que variables
+                config["pca"] = min(n_pca, len(columnas) if columnas else 128)
     else:  # primera visita: un ejemplo rápido para que la página no salga vacía
         config = {"modelo": "svm" if es_clasificacion else "rf", "params": {},
                   "lotes_train": [1, 2, 3], "lotes_test": [4]}
@@ -174,7 +236,7 @@ test = datos[datos["batch"].isin(config["lotes_test"])]
 
 titulo_seccion(f"{nombre_modelo} · train {lista_lotes(config['lotes_train'])} → test "
                f"{lista_lotes(config['lotes_test'])}", "01")
-st.caption(f"Parámetros: {texto_params(config['modelo'], config['params'])}"
+st.caption(f"Variables: {texto_variables(config)} · Parámetros: {texto_params(config['modelo'], config['params'])}"
            f"{' · con más peso a lo reciente' if config.get('ponderar_recientes') else ''}. "
            "Para cambiar algo, ajústalo en la barra lateral y pulsa **Entrenar**.")
 
@@ -296,7 +358,7 @@ if vista == VISTAS[0]:
 
 # ------------------------------------------------------------ ROC y umbral
 elif vista == VISTAS[1]:
-    X_test, y_test = separar_xy(test)
+    X_test, y_test = separar_xy(test, config.get("columnas"))  # las mismas variables que al entrenar
     if hasattr(pipeline, "decision_function"):
         puntuaciones = pipeline.decision_function(X_test)
     else:
@@ -438,13 +500,15 @@ else:
     c1, c2 = st.columns([3, 1], vertical_alignment="center")
     with c1:
         st.markdown("Entrena con otras opciones y aquí se irán acumulando. O compara de golpe los tres "
-                    "algoritmos con los lotes del experimento actual.")
+                    "algoritmos con los lotes y las variables del experimento actual. Para ver cuánto se pierde "
+                    "con menos sensores o con PCA, entrena el mismo modelo cambiando solo **Variables**.")
     with c2:
         if st.button("Comparar los 3", icon=":material/compare_arrows:", width="stretch"):
             with st.spinner("Entrenando los tres algoritmos..."):
                 for otro in MODELOS:
+                    variables = {k: config[k] for k in ("columnas", "pca") if k in config}  # las mismas
                     entrenar_experimento({"modelo": otro, "params": {}, "lotes_train": config["lotes_train"],
-                                          "lotes_test": config["lotes_test"]}, True)
+                                          "lotes_test": config["lotes_test"], **variables}, True)
             st.rerun()
 
     st.dataframe(historial, hide_index=True, width="stretch", column_config={
@@ -460,8 +524,9 @@ else:
         x=comparables["Segundos"], y=comparables["Macro-F1"], mode="markers+text",
         text=[f"#{n} {m}" for n, m in zip(comparables["Nº"], comparables["Modelo"])], textposition="top center",
         marker=dict(size=16, color=t.CIAN, line=dict(color=t.FONDO, width=2)),
-        customdata=comparables[["Train", "Parámetros", "Ponderado"]],
+        customdata=comparables[["Train", "Parámetros", "Ponderado", "Variables"]],
         hovertemplate="%{text}<br>Train %{customdata[0]} · %{customdata[1]} · ponderado: %{customdata[2]}"
+                      "<br>%{customdata[3]}"
                       "<br>macro-F1 %{y:.3f} en %{x:.1f} s<extra></extra>"))
     margen = max(float(comparables["Segundos"].max()), 1.0)
     fig.update_layout(xaxis=dict(title="Segundos (entrenar y evaluar)", range=[-0.15 * margen, 1.2 * margen]),

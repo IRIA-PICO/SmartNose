@@ -1,0 +1,21 @@
+# Receta para empaquetar la API con su modelo en un "Bento" (un paquete que se puede desplegar).
+# Uso, desde la raíz del proyecto y después de python scripts/train_final_model.py:
+#   bentoml build            -> crea el paquete smartnose_api:<versión>
+#   bentoml list             -> lo muestra
+#   bentoml serve smartnose_api:latest   -> arranca la API desde el paquete
+service: "api.service:SmartNoseAPI"
+name: smartnose_api
+labels:
+  proyecto: smartnose
+include:
+  - "api/*.py"
+  - "src/*.py"
+python:
+  # Solo lo que necesita la API (la app de Streamlit y el notebook no van en el paquete)
+  packages:
+    - numpy==2.5.5
+    - pandas==3.1.1
+    - scikit-learn==1.9.1
+    - joblib==1.6.0
+docker:
+  python_version: "3.12"

@@ -18,14 +18,19 @@ import plotly.graph_objects as go
 from src.exploratory_analysis import ORDEN_GASES, resumen_lotes
 from src.preprocessing import CARACTERISTICAS, log_firmada
 
+# Color de cada gas, en el orden de los códigos (1 Acetona ... 6 Tolueno). Es la ÚNICA definición:
+# la app (app/components/theme.py) y el notebook los importan de aquí.
 COLORES_GAS = {
+    "Acetona": "#B6F06A",
+    "Acetaldehído": "#FF8A4C",
     "Etanol": "#FF6FA8",
     "Etileno": "#B58CFF",
     "Amoníaco": "#4FC9F0",
-    "Acetaldehído": "#FF8A4C",
-    "Acetona": "#B6F06A",
     "Tolueno": "#FFD45C",
 }
+# Los mismos tonos para fondo blanco (gráficos de matplotlib del notebook): el verde y el amarillo
+# claros casi no se ven sobre blanco, así que se oscurecen. El resto no cambia.
+COLORES_GAS_FONDO_CLARO = {**COLORES_GAS, "Acetona": "#6FAE1E", "Tolueno": "#E0A800"}
 CIAN = "#4FC9F0"
 NARANJA = "#FF8A4C"
 ESCALA_CIAN = [[0.0, "#161B27"], [0.5, "#1F6F8F"], [1.0, CIAN]]

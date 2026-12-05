@@ -5,13 +5,13 @@ Funciones públicas: predecir(features, url), predecir_tabla(tabla, url), api_di
 Errores: ErrorAPI (cualquier problema) y ErrorConexion (la API no responde).
 """
 
-#* Es como el "MENSAJERO" ENTRE LA APP Y LA API (la app no tiene ni idea de como funciona la api, solo le manda los datos y recibe la predicción). La API es la que sabe de modelos, preprocesado, etc.
+# Es como el "MENSAJERO" ENTRE LA APP Y LA API (la app no tiene ni idea de como funciona la api, solo le manda los datos y recibe la predicción)
 
 import math
 import numbers
 import pandas as pd
 import requests
-from src.contracts import API_OUTPUT_KEYS, API_URL, FEATURE_COLUMNS, N_FEATURES
+from src.contracts import API_OUTPUT_KEYS, API_SERVICE_NAME, API_URL, FEATURE_COLUMNS, N_FEATURES
 
 # Segundos que esperamos a que la API responda antes de rendirnos
 TIEMPO_MAXIMO = 10
@@ -54,7 +54,7 @@ def predecir(features, url=API_URL, sesion=None): # FUNCIÓN PRINCIPAL
     requests.Session hace las peticiones bastante más rápidas.
     Lanza ErrorConexion si la API no responde y ErrorAPI para cualquier otro problema.
     """
-    comprobar_entrada(features) # Revisa que la entrada es correcta antes de enviar a la API, para no molestarla con algo que sabemos que va a rechazar.
+    comprobar_entrada(features) # Revisa que la entrada es correcta antes de enviar a la API, para no molestarla con algo que sabemos que va a rechazar
     features = [float(valor) for valor in features]  # a floats normales, para poder enviarlos en JSON
 
     enviar = (sesion or requests).post
@@ -70,10 +70,18 @@ def predecir(features, url=API_URL, sesion=None): # FUNCIÓN PRINCIPAL
 
     if respuesta.status_code == 400:
         raise ErrorAPI(f"La API ha rechazado la medición: {mensaje_de_la_api(respuesta)}")
+    if respuesta.status_code in (404, 405):
+        # nuestra API siempre tiene /predict: si no existe, en esa dirección hay otro programa
+        raise ErrorConexion(otro_programa(url))
     if respuesta.status_code != 200:
         raise ErrorAPI(f"La API ha fallado (código {respuesta.status_code}): {mensaje_de_la_api(respuesta)}")
 
-    resultado = respuesta.json()
+    try:
+        resultado = respuesta.json()
+    except ValueError:  # ha llegado una página web u otra cosa que no es JSON
+        raise ErrorConexion(otro_programa(url))
+    if not isinstance(resultado, dict):
+        raise ErrorConexion(otro_programa(url))
     faltan = [clave for clave in API_OUTPUT_KEYS if clave not in resultado]
     if faltan:
         raise ErrorAPI(f"La respuesta de la API no trae estos campos: {faltan}")
@@ -111,12 +119,24 @@ def predecir_tabla(tabla, url=API_URL): # para el CSV --> recibe tabla (feature_
     return resultado
 
 
-def api_disponible(url=API_URL): # /healthz (GET)
-    """True si la API responde. Sirve para mostrar un indicador de estado en la app."""
+def otro_programa(url):
+    """Mensaje para cuando en la dirección de la API contesta otro programa."""
+    return (f"En {url} responde otro programa, no la API de SmartNose. Arranca la API en otro puerto "
+            "(por ejemplo --port 3123) y define SMARTNOSE_API_URL con esa dirección (ver README).")
+
+
+def api_disponible(url=API_URL):
+    """True solo si en url responde la API de SmartNose (se pregunta a /info).
+
+    No basta con que algo conteste: otros programas también responden a /healthz,
+    y entonces la app diría "conectada" y fallaría al predecir.
+    """
     try:
-        return requests.get(f"{url}/healthz", timeout=2).status_code == 200
-    except requests.exceptions.RequestException:
+        respuesta = requests.post(f"{url}/info", json={}, timeout=2)
+        datos = respuesta.json()
+    except (requests.exceptions.RequestException, ValueError):
         return False
+    return respuesta.status_code == 200 and isinstance(datos, dict) and datos.get("servicio") == API_SERVICE_NAME
 
 
 '''

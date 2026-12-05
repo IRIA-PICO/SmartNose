@@ -36,6 +36,16 @@ class RespuestaFalsa:
         return self.cuerpo
 
 
+class RespuestaDeOtroPrograma(RespuestaFalsa):
+    """Imita a otro programa en el mismo puerto: responde 200, pero con una página web y no con JSON."""
+
+    def __init__(self):
+        super().__init__(200, '<a href="/login">Found</a>.')
+
+    def json(self):
+        raise ValueError("Expecting value")  # requests lanza un JSONDecodeError, que es un ValueError
+
+
 def respuesta_buena():
     return {"gas": 1, "gas_name": GAS_NAMES[1], "probabilidades": None, "aviso_fuera_de_rango": False}
 
@@ -46,10 +56,10 @@ def api_de_prueba(datos_sinteticos, monkeypatch):
     config = {"modelo": "svm", "params": {}, "lotes_train": [1, 2], "lotes_test": [3]}
     pipeline, _ = entrenar(datos_sinteticos, config)
     entrenamiento = datos_sinteticos[datos_sinteticos["batch"].isin([1, 2])][FEATURE_COLUMNS]
-    rangos = (entrenamiento.min().to_numpy(), entrenamiento.max().to_numpy())
+    minimos, maximos = entrenamiento.min().to_numpy(), entrenamiento.max().to_numpy()
+    info = {"modelo": "svm", "lotes_train": [1, 2], "version": "smartnose_gas:prueba"}
 
-    monkeypatch.setattr(servicio, "cargar_modelo", lambda: pipeline)
-    monkeypatch.setattr(servicio, "calcular_rangos", lambda: rangos)
+    monkeypatch.setattr(servicio, "cargar_modelo_final", lambda: (pipeline, minimos, maximos, info))
     return servicio.SmartNoseAPI.inner(), entrenamiento
 
 
@@ -105,33 +115,10 @@ def test_predict_rechaza_entrada_incorrecta(api_de_prueba):
         api.predict([1.0, 2.0, 3.0])
 
 
-def test_sin_tabla_de_datos_la_api_funciona_sin_aviso(datos_sinteticos, monkeypatch):
-    """Si no existe la tabla limpia, calcular_rangos devuelve None y el aviso queda en None."""
-    config = {"modelo": "svm", "params": {}, "lotes_train": [1, 2], "lotes_test": [3]}
-    pipeline, _ = entrenar(datos_sinteticos, config)
-    monkeypatch.setattr(servicio, "cargar_modelo", lambda: pipeline)
-    monkeypatch.setattr(servicio, "calcular_rangos", lambda: (None, None))
-
-    api = servicio.SmartNoseAPI.inner()
-    resultado = api.predict(datos_sinteticos[FEATURE_COLUMNS].iloc[0].tolist())
-    assert resultado["aviso_fuera_de_rango"] is None
-
-
-def test_calcular_rangos_usa_solo_los_lotes_de_entrenamiento(datos_sinteticos, tmp_path, monkeypatch):
-    ruta = tmp_path / "tabla.parquet"
-    datos_sinteticos.to_parquet(ruta)
-    monkeypatch.setattr(servicio, "CLEAN_DATA_PATH", ruta)
-    monkeypatch.setattr(servicio, "LOTES_ENTRENAMIENTO", [1, 2])
-
-    minimos, maximos = servicio.calcular_rangos()
-    esperado = datos_sinteticos[datos_sinteticos["batch"].isin([1, 2])][FEATURE_COLUMNS]
-    assert np.allclose(minimos, esperado.min().to_numpy())
-    assert np.allclose(maximos, esperado.max().to_numpy())
-
-
-def test_calcular_rangos_sin_tabla_devuelve_none(tmp_path, monkeypatch):
-    monkeypatch.setattr(servicio, "CLEAN_DATA_PATH", tmp_path / "no_existe.parquet")
-    assert servicio.calcular_rangos() == (None, None)
+def test_sin_modelo_en_bentoml_el_error_dice_como_entrenarlo():
+    referencia = servicio.BentoModel("modelo_que_no_existe:latest")
+    with pytest.raises(RuntimeError, match="train_final_model"):
+        servicio.cargar_modelo_final(referencia)
 
 
 # ---------- Cliente ----------
@@ -233,16 +220,66 @@ def test_predecir_tabla_avisa_de_las_columnas_que_faltan(datos_sinteticos):
 
 
 def test_api_disponible_es_falso_si_no_responde(monkeypatch):
-    def get_falso(*args, **kwargs):
+    def post_falso(*args, **kwargs):
         raise requests.exceptions.ConnectionError()
 
-    monkeypatch.setattr(requests, "get", get_falso)
+    monkeypatch.setattr(requests, "post", post_falso)
     assert api_client.api_disponible() is False
+
+
+def test_api_disponible_es_verdadero_con_nuestra_api(monkeypatch):
+    preguntado = {}
+
+    def post_falso(url, json, timeout):
+        preguntado["url"] = url
+        return RespuestaFalsa(200, {"servicio": "SmartNose", "n_features": N_FEATURES})
+
+    monkeypatch.setattr(requests, "post", post_falso)
+    assert api_client.api_disponible("http://prueba:1234") is True
+    assert preguntado["url"] == "http://prueba:1234/info"
+
+
+def test_api_disponible_es_falso_si_responde_otro_programa(monkeypatch):
+    # El fallo que encontramos: otro programa en el puerto 3000 respondía 200 y la app decía "conectada"
+    monkeypatch.setattr(requests, "post", lambda *a, **k: RespuestaDeOtroPrograma())
+    assert api_client.api_disponible() is False
+
+    monkeypatch.setattr(requests, "post", lambda *a, **k: RespuestaFalsa(200, {"status": "ok"}))
+    assert api_client.api_disponible() is False
+
+
+def test_predecir_con_otro_programa_en_el_puerto_lanza_error_de_conexion(monkeypatch):
+    monkeypatch.setattr(requests, "post", lambda *a, **k: RespuestaDeOtroPrograma())
+    with pytest.raises(ErrorConexion, match="otro programa"):
+        predecir([0.0] * N_FEATURES)
+
+    monkeypatch.setattr(requests, "post", lambda *a, **k: RespuestaFalsa(404, "Not Found"))
+    with pytest.raises(ErrorConexion, match="otro programa"):
+        predecir([0.0] * N_FEATURES)
+
+
+def test_info_identifica_el_servicio(api_de_prueba):
+    servicio_api, _ = api_de_prueba
+    info = servicio_api.info()
+    assert info["servicio"] == "SmartNose"
+    assert info["n_features"] == N_FEATURES
+    assert info["modelo"]["version"] == "smartnose_gas:prueba"  # dice qué modelo está usando
+
+
+def test_la_url_de_la_api_se_puede_cambiar_con_una_variable_de_entorno(monkeypatch):
+    import importlib
+
+    from src import contracts
+
+    monkeypatch.setenv("SMARTNOSE_API_URL", "http://localhost:3123")
+    assert importlib.reload(contracts).API_URL == "http://localhost:3123"
+    monkeypatch.delenv("SMARTNOSE_API_URL")
+    assert importlib.reload(contracts).API_URL == "http://localhost:3000"
 
 
 # ---------- Integración (necesita la API arrancada) ----------
 
-@pytest.mark.skipif(not api_client.api_disponible(), reason=f"No hay una API arrancada en {API_URL}")
+@pytest.mark.skipif(not api_client.api_disponible(), reason=f"No hay una API de SmartNose en {API_URL}")
 def test_integracion_con_la_api_real():
     resultado = predecir([0.0] * N_FEATURES)
     assert sorted(resultado) == sorted(API_OUTPUT_KEYS)

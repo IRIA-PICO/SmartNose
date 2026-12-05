@@ -71,8 +71,10 @@ st.html('<div style="height:1.2rem"></div>')
 
 (pestana_gas, pestana_lote, pestana_sensor, pestana_libre,
  pestana_pca, pestana_corr, pestana_calidad, pestana_deriva, pestana_seleccion) = st.tabs(
-    ["Mediciones por gas", "Gases por lote", "Sensores", "Comparador libre",
-     "PCA", "Correlación y redundancia", "Atípicos y calidad", "Deriva por sensor", "Selección de sensores"]
+    [":material/bar_chart: Por gas", ":material/stacked_bar_chart: Por lote", ":material/sensors: Sensores",
+     ":material/compare_arrows: Comparador", ":material/scatter_plot: PCA", ":material/grid_on: Correlación",
+     ":material/report: Atípicos", ":material/trending_down: Deriva", ":material/filter_alt: Selección"],
+    key="sn_pestanas",  # con esta clave el CSS reparte las pestañas en varias líneas si no caben
 )
 
 with pestana_gas:
