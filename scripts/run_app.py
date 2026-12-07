@@ -1,7 +1,5 @@
 """Arranca SmartNose con una sola orden: prepara lo que falte, la API de BentoML y la app de Streamlit.
 
-Responsable: Persona 4 (Ane).
-Funciones públicas: puerto_ocupado(puerto), elegir_puerto(), main().
 Uso: python scripts/run_app.py      (se para con Ctrl+C, que apaga la API y la app)
 
 Pasos:

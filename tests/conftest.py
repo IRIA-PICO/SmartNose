@@ -1,6 +1,4 @@
 """Datos de mentira con la misma estructura que la tabla limpia, para probar sin descargar nada.
-
-Responsable: Persona 1 (Lucía Barañano).
 """
 import numpy as np
 import pandas as pd

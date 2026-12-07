@@ -1,7 +1,4 @@
 """Tests del script de arranque (scripts/run_app.py): la elección del puerto de la API.
-
-Responsable: Persona 4 (Ane).
-Funciones públicas: ninguna (tests de pytest).
 """
 import socket
 

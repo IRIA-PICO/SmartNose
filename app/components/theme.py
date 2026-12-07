@@ -1,6 +1,5 @@
 """Colores, fuentes y plantilla de gráficos de SmartNose.
 
-Responsable: Persona 3 (Iria).
 Todo sale de la presentación del Grupo 15. Si quieres cambiar un color,
 cámbialo SOLO aquí y se actualiza en toda la app. Los colores de los gases están en
 src/eda_plots.py, porque también los usa el notebook.

@@ -1,7 +1,5 @@
 """Entrena el modelo final y lo guarda para la API (BentoML) y para el notebook y la app (joblib).
 
-Responsable: Persona 2 (Lucía Díez) y Persona 4 (Ane).
-Funciones públicas: calcular_rangos(datos, lotes), guardar_en_bentoml(pipeline, metricas, rangos), main().
 Uso: python scripts/train_final_model.py   (hace falta antes la tabla limpia, ver README)
 
 Qué guarda en BentoML, todo junto y con una versión propia:

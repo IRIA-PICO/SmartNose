@@ -1,7 +1,5 @@
 """Servicio BentoML de SmartNose: recibe una medición y devuelve el gas predicho.
 
-Responsable: Persona 4 (Ane).
-Funciones públicas: SmartNoseAPI.predict(features), SmartNoseAPI.info().
 Uso: bentoml serve api.service:SmartNoseAPI   (puerto 3000; con otro puerto, ver README)
 Antes hay que entrenar y guardar el modelo: python scripts/train_final_model.py
 """

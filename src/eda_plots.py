@@ -1,15 +1,8 @@
 """Gráficos interactivos (Plotly) del análisis exploratorio, reutilizables en Streamlit.
 
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: fig_mediciones_por_gas, fig_gas_por_lote, fig_concentracion,
-    fig_histograma, fig_correlacion, fig_outliers_por_columna, fig_outliers_por_lote,
-    fig_outliers_vs_concentracion, fig_pca, fig_varianza, fig_pca_centroides, fig_deriva_pca,
-    fig_deriva_sensor, fig_importancia, fig_importancia_por_lote.
-
 Cada función recibe una tabla (casi siempre la que devuelve src/exploratory_analysis.py) y
 devuelve una figura de Plotly. No usa Streamlit: en la app se muestra con
 components.ui.grafico(fig) y en el notebook con fig.show().
-Los colores de los gases son los mismos que app/components/theme.py.
 """
 import numpy as np
 import plotly.express as px
@@ -18,8 +11,8 @@ import plotly.graph_objects as go
 from src.exploratory_analysis import ORDEN_GASES, resumen_lotes
 from src.preprocessing import CARACTERISTICAS, log_firmada
 
-# Color de cada gas, en el orden de los códigos (1 Acetona ... 6 Tolueno). Es la ÚNICA definición:
-# la app (app/components/theme.py) y el notebook los importan de aquí.
+# Color de cada gas, en el orden de los códigos (1 Acetona ... 6 Tolueno). Solo se definen aquí:
+# la app (app/components/theme.py) y el notebook los cogen de este archivo.
 COLORES_GAS = {
     "Acetona": "#B6F06A",
     "Acetaldehído": "#FF8A4C",
@@ -45,7 +38,7 @@ def fig_mediciones_por_gas(tabla):
     fig = px.bar(tabla, x="mediciones", y="gas_name", color="gas_name", orientation="h",
                  text="mediciones", title="Mediciones por gas", **_COLOR_GAS)
     fig.update_traces(textposition="outside", cliponaxis=False)
-    fig.update_yaxes(autorange="reversed")
+    # Plotly Express ya pone arriba el primer gas (Acetona): no hace falta invertir el eje
     fig.update_layout(showlegend=False, yaxis_title=None, xaxis_title="Nº de mediciones")
     return fig
 
@@ -57,6 +50,7 @@ def fig_gas_por_lote(datos, porcentaje=False):
     if porcentaje:
         totales = largo.groupby("batch")["mediciones"].transform("sum")
         largo["mediciones"] = largo["mediciones"] / totales * 100
+    largo = largo[largo["mediciones"] > 0]  # así un gas que se ha quitado en los filtros no sale en la leyenda
     fig = px.bar(largo, x="batch", y="mediciones", color="gas_name",
                  title="Composición de cada lote (orden temporal)", **_COLOR_GAS)
     fig.update_layout(barmode="stack", legend_title=None,

@@ -1,15 +1,11 @@
-"""Sensor Explorer: exploración interactiva de las mediciones.
-
-Responsable: Persona 3 (Iria).
-Funciones públicas: ninguna (es una página de Streamlit).
+"""Sensor Explorer: para explorar las mediciones filtrando por gas, lote, sensor y concentración.
 
 Estructura de la página:
-  1. Filtros en la barra lateral -> tabla "filtrados"
+  1. Filtros en la barra lateral (lo que queda es la tabla "filtrados")
   2. KPIs de lo que queda tras filtrar
-  3. Cuatro pestañas de Iria: mediciones por gas, gases por lote, sensores y comparador libre
-  4. Cinco pestañas de la Persona 1 (Lucía Barañano), cada una es una llamada a
-     components/eda_panels.py: PCA, correlación y redundancia, atípicos y calidad,
-     deriva por sensor y selección de sensores
+  3. Pestañas por gas, por lote, sensores y comparador
+  4. Pestañas del análisis exploratorio (PCA, correlación, atípicos, deriva y selección),
+     que están en components/eda_panels.py
 """
 import plotly.express as px
 import streamlit as st
@@ -21,6 +17,8 @@ from components.eda_panels import (panel_calidad, panel_correlaciones, panel_der
                                    panel_pca, panel_seleccion_sensores)
 from components.ui import (cabecera, configurar_pagina, etiqueta, fila_kpis,
                            grafico, nota)
+from src import eda_plots as ep  # los mismos gráficos que en el notebook
+from src import exploratory_analysis as ea
 
 configurar_pagina("Sensor Explorer")
 datos = cargar_datos()
@@ -80,22 +78,15 @@ st.html('<div style="height:1.2rem"></div>')
 with pestana_gas:
     izquierda, derecha = st.columns(2, gap="large")
 
-    conteo = filtrados["gas_name"].value_counts().reindex(t.ORDEN_GASES).dropna().reset_index()
-    conteo.columns = ["gas_name", "mediciones"]
+    conteo = ea.mediciones_por_gas(filtrados)
+    conteo = conteo[conteo["mediciones"] > 0]  # sin los gases que se han quitado en los filtros
     with izquierda:
-        fig = px.bar(conteo.sort_values("mediciones"), x="mediciones", y="gas_name",
-                     color="gas_name", orientation="h", text="mediciones", **COLOR_GAS,
-                     title="Mediciones por gas")
-        fig.update_traces(textposition="outside", cliponaxis=False)
-        fig.update_layout(showlegend=False, yaxis_title=None, xaxis_title="Nº de mediciones",
-                          xaxis_range=[0, conteo["mediciones"].max() * 1.15])
+        fig = ep.fig_mediciones_por_gas(conteo)
+        fig.update_layout(xaxis_range=[0, conteo["mediciones"].max() * 1.15])  # sitio para los números
         grafico(fig, alto=380)
 
     with derecha:
-        fig = px.box(filtrados, x="gas_name", y="concentration", color="gas_name", **COLOR_GAS,
-                     log_y=True, points=False, title="Concentración por gas (escala log)")
-        fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title="ppmv")
-        grafico(fig, alto=380)
+        grafico(ep.fig_concentracion(filtrados), alto=380)
 
     mas = conteo.loc[conteo["mediciones"].idxmax()]
     menos = conteo.loc[conteo["mediciones"].idxmin()]
@@ -106,16 +97,7 @@ with pestana_gas:
 
 with pestana_lote:
     modo = st.segmented_control("Mostrar", ["Recuento", "Porcentaje"], default="Recuento")
-    por_lote = filtrados.groupby(["batch", "gas_name"]).size().reset_index(name="mediciones")
-    if modo == "Porcentaje":
-        por_lote["mediciones"] = por_lote["mediciones"] / por_lote.groupby("batch")["mediciones"].transform("sum") * 100
-
-    fig = px.bar(por_lote, x="batch", y="mediciones", color="gas_name", **COLOR_GAS,
-                 title="Composición de cada lote (orden temporal)")
-    fig.update_layout(barmode="stack", bargap=0.25, legend_title=None,
-                      xaxis=dict(title="Lote", tickmode="linear", dtick=1),
-                      yaxis_title="% del lote" if modo == "Porcentaje" else "Nº de mediciones")
-    grafico(fig, alto=430)
+    grafico(ep.fig_gas_por_lote(filtrados, porcentaje=modo == "Porcentaje"), alto=430)
 
     tabla = filtrados.pivot_table(index="batch", columns="gas_name", values="gas", aggfunc="size", fill_value=0)
     ausencias = [f"{gas} en los lotes {', '.join(map(str, tabla.index[tabla[gas] == 0]))}"
@@ -140,8 +122,8 @@ with pestana_sensor:
 
     fig = px.imshow(huella, color_continuous_scale=t.ESCALA_DIVERGENTE, zmin=-2, zmax=2, aspect="auto",
                     labels=dict(x="Sensor", y="", color="z"),
-                    title=f"Huella de cada gas · {nombre_car} (mediana normalizada por sensor)")
-    fig.update_traces(hovertemplate="%{y} · %{x}<br>z = %{z:.2f}<extra></extra>")
+                    title=f"Huella de cada gas con {nombre_car} (mediana normalizada por sensor)")
+    fig.update_traces(hovertemplate="%{y} en %{x}<br>z = %{z:.2f}<extra></extra>")
     grafico(fig, alto=360)
     nota("Cada columna es un sensor. <b>Cian</b>: ese gas da una respuesta más alta que la media de los gases; "
          "<b>naranja</b>: más baja. Si los colores cambian mucho entre filas, ese sensor <b>distingue bien</b> "
@@ -161,13 +143,13 @@ with pestana_sensor:
     with derecha:
         fig = px.box(filtrados, x="gas_name", y=col_elegida, color="gas_name", **COLOR_GAS,
                      points=False, log_y=escala_log,
-                     title=f"{sensor_elegido} · {nombre_car}: respuesta por gas")
+                     title=f"Respuesta de {sensor_elegido} a cada gas ({nombre_car})")
         fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title=nombre_car)
         grafico(fig, alto=360)
 
     evolucion = filtrados.groupby(["batch", "gas_name"])[col_elegida].median().reset_index()
     fig = px.line(evolucion, x="batch", y=col_elegida, color="gas_name", markers=True, **COLOR_GAS,
-                  title=f"{sensor_elegido} · mediana por lote (¿cambia con el tiempo?)")
+                  title=f"{sensor_elegido}: mediana por lote (¿cambia con el tiempo?)")
     fig.update_layout(legend_title=None, xaxis=dict(title="Lote", dtick=1), yaxis_title=nombre_car)
     grafico(fig, alto=380)
     nota("Si un mismo gas da valores muy distintos según el lote, el sensor está <b>derivando</b>: "
@@ -223,7 +205,7 @@ with pestana_libre:
          "Si los colores forman <b>grupos separados</b>, esas dos variables ya ayudan a distinguir gases. "
          "Colorea por lote para ver si los puntos se desplazan con el tiempo.")
 
-# --- Pestañas de la Persona 1: los cálculos están en src/exploratory_analysis.py ---
+# Pestañas del análisis exploratorio (los cálculos están en src/exploratory_analysis.py)
 with pestana_pca:
     panel_pca(filtrados)
 

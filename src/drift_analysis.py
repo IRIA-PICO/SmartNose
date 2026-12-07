@@ -1,10 +1,4 @@
 """Análisis de la deriva temporal.
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: evolucion_por_lote(datos, config),
-    f1_gases_por_lote(datos, config, estrategia),
-    indicador_cambio(datos, lotes_train, lotes_test),
-    evolucion_concentracion(datos, config).
 """
 import pandas as pd
 from sklearn.ensemble import IsolationForest

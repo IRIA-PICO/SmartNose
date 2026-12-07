@@ -1,10 +1,4 @@
 """Ajuste de parámetros, curvas ROC, reducción de dimensión y umbral de confianza.
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: buscar_hiperparametros(datos, modelo, rejilla, pliegues), mejores_parametros(tabla, rejilla),
-    comparar_reducciones(datos, modelo, params, pliegues, lotes_train, lotes_test, sensores, componentes),
-    puntuaciones(pipeline, X), curvas_roc(pipeline, X, y),
-    elegir_umbral(confianza, aciertos, umbrales, objetivo), confianza_por_lote(datos, config, umbral).
 """
 import itertools
 
@@ -118,17 +112,19 @@ def puntuaciones(pipeline, X):
 def curvas_roc(pipeline, X, y):
     """Curva ROC de cada gas contra el resto (uno contra todos).
 
-    Devuelve un dict {codigo_gas: (fpr, tpr, auc)} solo con los gases que están
-    en y. Un gas que no está no tiene ejemplos positivos y no se puede dibujar.
+    Devuelve un dict {codigo_gas: (fpr, tpr, auc)}. Solo salen los gases que están en y y que
+    el modelo vio al entrenar. Si en y hay un solo gas tampoco sale, porque no hay con qué comparar.
     """
     clases = list(pipeline.classes_)
     puntos = puntuaciones(pipeline, X)
-    gases_presentes = sorted(np.unique(y).tolist())
+    gases_presentes = [gas for gas in sorted(np.unique(y).tolist()) if gas in clases]
     reales = label_binarize(y, classes=clases) #una columna de 0 y 1 por gas
 
     curvas = {}
     for gas in gases_presentes:
         columna = clases.index(gas)
+        if reales[:, columna].all(): #si todo es ese gas no hay curva
+            continue
         fpr, tpr, _ = roc_curve(reales[:, columna], puntos[:, columna])
         curvas[gas] = (fpr, tpr, float(auc(fpr, tpr)))
     return curvas

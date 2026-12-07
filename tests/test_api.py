@@ -1,8 +1,5 @@
 """Tests de la API (api/service.py) y del cliente (src/api_client.py).
 
-Responsable: Persona 4 (Ane).
-Funciones públicas: ninguna (tests de pytest).
-
 Casi todos usan datos sintéticos y un modelo pequeño entrenado en el momento, así que
 no necesitan descargar nada ni tener la API arrancada. El último test es de integración:
 solo se ejecuta si hay una API funcionando en contracts.API_URL.

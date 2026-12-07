@@ -1,7 +1,4 @@
 """Tests de src/optimizacion.py (usan datos sintéticos: no necesitan descargar nada).
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: ninguna (tests de pytest).
 """
 import numpy as np
 import pytest
@@ -63,6 +60,19 @@ def test_curvas_roc_un_gas_contra_el_resto(datos_sinteticos):
     for fpr, tpr, area in curvas.values():
         assert len(fpr) == len(tpr)
         assert 0 <= area <= 1
+
+
+def test_curvas_roc_salta_lo_que_no_se_puede_dibujar(datos_sinteticos):
+    pipeline, _ = entrenar(datos_sinteticos, {"modelo": "svm", "params": {},
+                                              "lotes_train": [1, 2], "lotes_test": [3]})
+    test = datos_sinteticos[datos_sinteticos["batch"] == 3].copy()
+    test.loc[test["gas"] == 3, "gas"] = 4 #un gas con el que el modelo no se ha entrenado
+
+    X, y = separar_xy(test)
+    assert sorted(curvas_roc(pipeline, X, y)) == [1, 2] #el gas 4 no lo conoce el modelo
+
+    X, y = separar_xy(test[test["gas"] == 1])
+    assert curvas_roc(pipeline, X, y) == {} #solo hay un gas: no hay negativos
 
 
 def test_elegir_umbral_es_el_mas_bajo_que_llega_al_objetivo():

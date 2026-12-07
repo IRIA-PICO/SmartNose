@@ -1,7 +1,4 @@
 """Test básico de la carga de datos.
-
-Responsable: Persona 4 (Ane), con la Persona 1.
-Funciones públicas: ninguna (tests de pytest).
 """
 import pytest
 

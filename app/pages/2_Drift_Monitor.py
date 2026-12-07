@@ -1,8 +1,6 @@
 """Drift Monitor: ¿cuándo deja de ser fiable el modelo y compensa reentrenarlo?
 
-Responsable: Persona 3 (Iria).
-Funciones públicas: ninguna (es una página de Streamlit).
-Los cálculos son de src/drift_analysis.py (Persona 2), con caché en components/modelos.py.
+Los cálculos son de src/drift_analysis.py y se guardan en caché en components/modelos.py.
 
 Estructura:
   1. Barra lateral: modelo, lotes de partida, estrategias, métrica y umbral
@@ -36,7 +34,7 @@ def nombre(estrategia):
     return t.ESTRATEGIAS[estrategia]["nombre"]
 
 
-# ---------------------------------------------------------------- barra lateral
+# Barra lateral
 with st.sidebar:
     etiqueta("Experimento")
     modelo = st.selectbox("Algoritmo", list(MODELOS), format_func=MODELOS.get, key="drift_modelo",
@@ -57,7 +55,7 @@ metrica = METRICAS[nombre_metrica]
 lotes_train = tuple(range(1, ultimo_train + 1))
 lotes_test = tuple(b for b in LOTES if b > ultimo_train)
 
-cabecera("02 · Deriva", "Monitor de la <em>Deriva</em>",
+cabecera("02 - Deriva", "Monitor de la <em>Deriva</em>",
          f"Un {MODELOS[modelo]} aprende con los lotes {lista_lotes(lotes_train)}. "
          "¿Hasta cuándo sigue siendo fiable, y qué pasa si lo actualizamos?")
 
@@ -86,13 +84,13 @@ bajo_umbral = valores < umbral
 primer_fallo = next((b for b in lotes_test if bajo_umbral.loc[b, "fijo"]), None)
 peor_lote = valores["fijo"].idxmin()
 
-# ------------------------------------------------------------------------ KPIs
+# KPIs
 st.html('<div style="height:1rem"></div>')
 ganancia = media[mejor] - media["fijo"]
 fila_kpis([
-    {"valor": decimal(media["fijo"], 2), "etiqueta": f"{nombre_metrica} medio · modelo fijo",
+    {"valor": decimal(media["fijo"], 2), "etiqueta": f"{nombre_metrica} medio del modelo fijo",
      "detalle": f"lotes {lista_lotes(lotes_media)}", "color": t.ESTRATEGIAS["fijo"]["color"]},
-    {"valor": decimal(media[mejor], 2), "etiqueta": f"{nombre_metrica} medio · {nombre(mejor).lower()}",
+    {"valor": decimal(media[mejor], 2), "etiqueta": f"{nombre_metrica} medio: {nombre(mejor).lower()}",
      "detalle": "la mejor media de las elegidas", "color": t.ESTRATEGIAS[mejor]["color"]},
     {"valor": f"{ganancia * 100:+.0f}".replace("+0", "0"), "etiqueta": "puntos que se ganan",
      "detalle": "frente a no hacer nada", "color": t.VERDE},
@@ -103,7 +101,7 @@ fila_kpis([
      "detalle": f"{nombre_metrica} {decimal(valores.loc[peor_lote, 'fijo'], 2)}", "color": t.NARANJA},
 ])
 
-# --------------------------------------------------------- semáforo por lote
+# Semáforo por lote
 titulo_seccion("Semáforo de fiabilidad", "01")
 
 
@@ -120,11 +118,11 @@ def celda(valor):
 linea_fiabilidad(lotes_test, [
     (nombre(e), t.ESTRATEGIAS[e]["color"], [celda(valores.loc[b, e]) for b in lotes_test]) for e in visibles
 ])
-st.caption(f"Fiable: {nombre_metrica} ≥ {decimal(umbral, 2)} · Vigilar: hasta {decimal(MARGEN_VIGILAR, 2)} "
-           "por debajo · No fiable: más abajo. Es una evaluación **a posteriori**: para calcularla hay que "
+st.caption(f"Fiable: {nombre_metrica} ≥ {decimal(umbral, 2)}. Vigilar: hasta {decimal(MARGEN_VIGILAR, 2)} "
+           "por debajo. No fiable: más abajo. Es una evaluación **a posteriori**: para calcularla hay que "
            "conocer el gas real de cada lote.")
 
-# ------------------------------------------------------------------- veredicto
+# Veredicto
 n_total = len(lotes_test)
 fallos_fijo = int(bajo_umbral["fijo"].sum())
 fallos_mejor = int(bajo_umbral[mejor].sum())
@@ -154,7 +152,7 @@ if mejor != "fijo":
                   "Sin el gas real no se puede ni reentrenar ni saber si el modelo está fallando.")
 veredicto(frase, puntos)
 
-# ---------------------------------------------------------------------- vistas
+# Vistas
 titulo_seccion("Investigar la deriva", "02")
 VISTAS = [":material/show_chart: Evolución", ":material/science: Gases", ":material/search: Lote a lote",
           ":material/payments: Coste y beneficio", ":material/sensors: Detector de cambio",
@@ -235,9 +233,9 @@ elif vista == VISTAS[1]:
         z=z.to_numpy(), x=[f"Lote {b}" for b in z.columns], y=list(z.index), text=texto,
         texttemplate="%{text}", textfont=dict(color=t.TEXTO), xgap=3, ygap=3, **escala,
         colorbar=dict(thickness=10, title="puntos" if comparar else "F1"),
-        hovertemplate="%{y} · %{x}: %{text}<extra></extra>"))
+        hovertemplate="%{y} en el %{x}: %{text}<extra></extra>"))
     fig.update_layout(title=(f"{nombre(elegida)}: puntos de F1 ganados frente al modelo fijo" if comparar
-                             else f"F1 de cada gas en cada lote · {nombre(elegida)}"),
+                             else f"F1 de cada gas en cada lote ({nombre(elegida).lower()})"),
                       yaxis=dict(autorange="reversed", showgrid=False), xaxis=dict(showgrid=False))
     grafico(fig, alto=420, alt="Mapa de calor del F1 de cada gas en cada lote")
 
@@ -279,7 +277,7 @@ elif vista == VISTAS[2]:
         with columna:
             m = resultados[e][lote]
             grafico(fig_matriz_confusion(m["matriz_confusion"], en_pct,
-                                         f"{nombre(e)} · {nombre_metrica} {decimal(m[metrica], 2)}"),
+                                         f"{nombre(e)}: {nombre_metrica} {decimal(m[metrica], 2)}"),
                     alto=430, alt=f"Matriz de confusión de {nombre(e)} en el lote {lote}",
                     key=f"matriz_{columna is columnas[0]}")
             errores = confusiones_principales(m["matriz_confusion"])

@@ -1,19 +1,9 @@
-"""Paneles interactivos del análisis exploratorio (PCA, correlaciones, atípicos, deriva, sensores).
+"""Pestañas del análisis exploratorio de Sensor Explorer: PCA, correlaciones, atípicos, deriva y sensores.
 
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: panel_pca(datos), panel_correlaciones(datos), panel_calidad(datos),
-    panel_deriva_sensores(datos), panel_seleccion_sensores(datos).
-
-Cada función pinta un bloque completo (controles + gráficos + una nota que explica cómo leerlo)
-con los datos que recibe, así que se puede llamar dentro de cualquier pestaña:
-
-    from components.eda_panels import panel_pca
-    with st.tabs(["PCA"])[0]:
-        panel_pca(filtrados)
-
-Los cálculos viven en src/exploratory_analysis.py y los gráficos en src/eda_plots.py; aquí solo
-hay interfaz. Los resultados pesados llevan @st.cache_data para no repetirse en cada clic.
-Los textos de las notas se escriben a partir de los números calculados, no a mano.
+Cada función pinta un bloque entero (controles, gráficos y una nota para leerlo) con los datos
+que recibe, así que se puede poner dentro de cualquier pestaña. Los cálculos están en
+src/exploratory_analysis.py y los gráficos en src/eda_plots.py. Las notas se escriben con los
+números que salen, no a mano.
 """
 import streamlit as st
 
@@ -26,7 +16,7 @@ from src import exploratory_analysis as ea
 ETIQUETAS_COLOR = {"Gas": "gas_name", "Lote": "batch", "Concentración": "concentration"}
 
 
-# --- Cálculos con caché (la clave de la caché es el contenido de las tablas y los parámetros) ---
+# Cálculos con caché, para no repetirlos en cada clic
 @st.cache_data(show_spinner="Calculando el PCA...")
 def _pca(datos, transformar_log, lotes_ajuste, n_componentes):
     return ea.pca_proyeccion(datos, n_componentes, transformar_log=transformar_log,
@@ -67,7 +57,6 @@ def _gases_presentes(datos):
     return [g for g in ea.ORDEN_GASES if g in set(datos["gas_name"])]
 
 
-# ---------------------------------------------------------------------------
 def panel_pca(datos):
     """PCA coloreado por gas, lote o concentración, con control de con qué lotes se ajusta."""
     lotes = sorted(int(b) for b in datos["batch"].unique())
@@ -139,7 +128,6 @@ def panel_pca(datos):
                  titulo="Cuidado al interpretarlo", color=t.NARANJA)
 
 
-# ---------------------------------------------------------------------------
 def panel_correlaciones(datos):
     """Correlación entre sensores y búsqueda de sensores redundantes."""
     if len(datos) < 10:
@@ -181,7 +169,6 @@ def panel_correlaciones(datos):
             st.caption("Las variables van en el orden del contrato: de 8 en 8 son un sensor (feature_1..8 = S01).")
 
 
-# ---------------------------------------------------------------------------
 def panel_calidad(datos):
     """Calidad de los datos, distribución de una variable y valores atípicos (sin eliminar nada)."""
     calidad = ea.calidad_datos(datos)
@@ -240,7 +227,6 @@ def panel_calidad(datos):
          titulo="Cómo leerlo", color=t.NARANJA)
 
 
-# ---------------------------------------------------------------------------
 def panel_deriva_sensores(datos):
     """Qué sensores cambian su respuesta con el tiempo, para un gas concreto."""
     gases = _gases_presentes(datos)
@@ -271,7 +257,7 @@ def panel_deriva_sensores(datos):
     except ValueError as error:
         st.info(f"No se puede calcular con esta selección: {error}")
         return
-    grafico(ep.fig_deriva_sensor(matriz, f"{gas} · {CARACTERISTICAS[car]}: cambio respecto al lote {referencia}"), alto=520)
+    grafico(ep.fig_deriva_sensor(matriz, f"{gas} ({CARACTERISTICAS[car]}): cambio respecto al lote {referencia}"), alto=520)
 
     valores = matriz.drop(columns=referencia, errors="ignore").abs()
     if valores.notna().to_numpy().any():
@@ -288,7 +274,6 @@ def panel_deriva_sensores(datos):
         nota("Con esta selección solo hay datos del lote de referencia: amplía los filtros para ver otros lotes.")
 
 
-# ---------------------------------------------------------------------------
 def panel_seleccion_sensores(datos):
     """Qué sensores distinguen mejor los gases, calculado solo con los lotes de entrenamiento elegidos."""
     lotes = sorted(int(b) for b in datos["batch"].unique())

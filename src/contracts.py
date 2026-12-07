@@ -1,7 +1,4 @@
 """Contrato técnico compartido: constantes y formatos que usamos todas.
-
-Responsable: Persona 2 (Lucía Díez). Cualquier cambio se avisa al equipo antes de subirlo a main.
-Funciones públicas: ninguna (solo constantes).
 """
 import os
 from pathlib import Path

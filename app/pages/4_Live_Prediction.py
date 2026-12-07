@@ -1,8 +1,5 @@
 """Live Prediction: envía una medición (o un CSV) a la API de BentoML y muestra el gas predicho.
 
-Responsable: Persona 4 (Ane).
-Funciones públicas: ninguna (es una página de Streamlit).
-
 Estructura de la página:
   1. Barra lateral: indicador de si la API está encendida
   2. Pestaña "Una medición": elegir una medición real del dataset, enviarla y ver el resultado

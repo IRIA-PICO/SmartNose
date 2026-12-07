@@ -1,8 +1,6 @@
 """Model Lab: entrenar, evaluar, optimizar y comparar modelos desde la app.
 
-Responsable: Persona 3 (Iria).
-Funciones públicas: ninguna (es una página de Streamlit).
-Todo se entrena con entrenar() y entrenar_concentracion() de src/training.py (Persona 2).
+Todo se entrena con entrenar() y entrenar_concentracion() de src/training.py.
 Esta página no guarda modelos: el que usa la API no se puede pisar desde aquí.
 
 Estructura:
@@ -15,7 +13,6 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-from sklearn.metrics import auc, roc_curve
 
 from components import theme as t
 from components.datos import N_SENSORES, cargar_datos
@@ -25,6 +22,7 @@ from components.modelos import (CODIGOS_GAS, MODELOS, clasificador, confusiones_
 from components.ui import cabecera, configurar_pagina, etiqueta, fila_kpis, grafico, nota, titulo_seccion
 from src.contracts import GAS_NAMES
 from src.exploratory_analysis import importancia_sensores
+from src.optimizacion import curvas_roc
 from src.preprocessing import columnas_de_sensores, seleccionar_sensores, sensor_y_caracteristica, separar_xy
 
 configurar_pagina("Model Lab", "🧪")
@@ -67,7 +65,7 @@ def texto_params(modelo, params):
 
 
 def texto_variables(config):
-    """Resumen de las variables de un experimento: "16 sensores", "4 sensores (1, 2, 5, 7) · PCA 10"."""
+    """Texto corto con las variables de un experimento: cuántos sensores usa y si lleva PCA."""
     columnas = config.get("columnas")
     if columnas is None:
         texto = f"{N_SENSORES} sensores"
@@ -75,7 +73,7 @@ def texto_variables(config):
         sensores = sorted({sensor_y_caracteristica(c)[0] for c in columnas})
         texto = f"{len(sensores)} sensores ({lista_lotes(sensores)})"
     if config.get("pca"):
-        texto += f" · PCA {config['pca']}"
+        texto += f" con PCA de {config['pca']}"
     return texto
 
 
@@ -100,7 +98,7 @@ def aplicar_receta():
         st.session_state.lab_train, st.session_state.lab_test = (list(v) for v in RECETAS[receta])
 
 
-# ---------------------------------------------------------------- barra lateral
+# Barra lateral
 with st.sidebar:
     etiqueta("Tarea")
     tarea = st.segmented_control("Tarea", [CLASIFICAR, ESTIMAR], default=CLASIFICAR, required=True,
@@ -168,7 +166,7 @@ with st.sidebar:
     if modelo == "logreg":
         st.caption("La regresión logística es la que más tarda aquí: con muchos lotes puede pasar de medio minuto.")
 
-cabecera("03 · Modelos", "Laboratorio de <em>Modelos</em>",
+cabecera("03 - Modelos", "Laboratorio de <em>Modelos</em>",
          "Elige algoritmo, parámetros y lotes. Entrena, mira dónde se equivoca y compara experimentos.")
 st.caption("Los lotes de entrenamiento tienen que ser **anteriores** a los de prueba: así se imita la realidad, "
            "donde no se puede aprender del futuro.")
@@ -234,14 +232,14 @@ config = st.session_state[clave_actual]
 nombre_modelo = (MODELOS if es_clasificacion else MODELOS_REGRESION)[config["modelo"]]
 test = datos[datos["batch"].isin(config["lotes_test"])]
 
-titulo_seccion(f"{nombre_modelo} · train {lista_lotes(config['lotes_train'])} → test "
+titulo_seccion(f"{nombre_modelo}: train {lista_lotes(config['lotes_train'])} → test "
                f"{lista_lotes(config['lotes_test'])}", "01")
-st.caption(f"Variables: {texto_variables(config)} · Parámetros: {texto_params(config['modelo'], config['params'])}"
-           f"{' · con más peso a lo reciente' if config.get('ponderar_recientes') else ''}. "
+st.caption(f"Variables: {texto_variables(config)}. Parámetros: {texto_params(config['modelo'], config['params'])}"
+           f"{', con más peso a lo reciente' if config.get('ponderar_recientes') else ''}. "
            "Para cambiar algo, ajústalo en la barra lateral y pulsa **Entrenar**.")
 
 
-# ========================================================= CONCENTRACIÓN
+# Tarea "Cuánto hay": estimar la concentración
 if not es_clasificacion:
     mejora = 1 - metricas["mae"] / metricas["mae_referencia"]
     fila_kpis([
@@ -295,7 +293,7 @@ if not es_clasificacion:
     st.stop()
 
 
-# ========================================================= CLASIFICACIÓN
+# Tarea "Qué gas es": clasificar el gas
 codigos_presentes = sorted(int(c) for c in test["gas"].unique())
 mayoritaria = test["gas"].value_counts(normalize=True).max()
 fila_kpis([
@@ -327,7 +325,7 @@ VISTAS = [":material/grid_on: Diagnóstico", ":material/ssid_chart: ROC y umbral
 vista = st.segmented_control("Vista", VISTAS, default=VISTAS[0], required=True, key="lab_vista",
                              label_visibility="collapsed")
 
-# ------------------------------------------------------------- diagnóstico
+# Diagnóstico
 if vista == VISTAS[0]:
     izquierda, derecha = st.columns([3, 2], gap="large")
     with izquierda:
@@ -356,41 +354,34 @@ if vista == VISTAS[0]:
             "- **Macro-F1:** la media del F1 de los gases presentes en el test, todos con el mismo peso. Es la métrica "
             "principal del proyecto: no detectar un gas poco frecuente puede ser igual de grave.")
 
-# ------------------------------------------------------------ ROC y umbral
+# ROC y umbral
 elif vista == VISTAS[1]:
     X_test, y_test = separar_xy(test, config.get("columnas"))  # las mismas variables que al entrenar
-    if hasattr(pipeline, "decision_function"):
-        puntuaciones = pipeline.decision_function(X_test)
-    else:
-        puntuaciones = pipeline.predict_proba(X_test)
-    y_test = y_test.to_numpy()
-
-    curvas = {}
-    for posicion, codigo in enumerate(pipeline.classes_):
-        reales = y_test == codigo
-        if 0 < reales.sum() < len(reales):
-            falsos, aciertos, cortes = roc_curve(reales, puntuaciones[:, posicion])
-            curvas[GAS_NAMES[int(codigo)]] = (falsos, aciertos, cortes, reales)
+    # la misma función que usa el notebook
+    curvas = {GAS_NAMES[int(codigo)]: curva for codigo, curva in curvas_roc(pipeline, X_test, y_test).items()}
     if not curvas:
-        st.info("Con este test no se pueden dibujar curvas ROC: hacen falta al menos dos gases.")
+        st.info("Con este test no se pueden dibujar curvas ROC: hacen falta al menos dos gases "
+                "que el modelo haya visto al entrenar.")
         st.stop()
 
     izquierda, derecha = st.columns([3, 2], gap="large")
     with derecha:
         # Primero el gas más difícil (menor AUC): es donde el umbral importa de verdad
-        por_dificultad = sorted(curvas, key=lambda g: auc(curvas[g][0], curvas[g][1]))
+        por_dificultad = sorted(curvas, key=lambda g: curvas[g][2])
         gas = st.selectbox("Gas que quieres detectar", por_dificultad, key="lab_roc_gas",
                            help="Ordenados del más difícil al más fácil de separar.")
         objetivo = st.slider("Detectar al menos este % de sus mediciones", 50, 100, 90, 1, key="lab_roc_objetivo")
-    falsos, aciertos, cortes, reales = curvas[gas]
+    falsos, aciertos, _ = curvas[gas]
+    codigo = next(c for c, nombre in GAS_NAMES.items() if nombre == gas)
+    reales = (y_test == codigo).to_numpy()  # True en las mediciones de ese gas
     punto = int(np.argmax(aciertos >= objetivo / 100))
     with izquierda:
         fig = go.Figure()
         for g in t.ORDEN_GASES:
             if g in curvas:
-                f, a = curvas[g][0], curvas[g][1]
+                f, a, area = curvas[g]
                 fig.add_trace(go.Scatter(
-                    x=f, y=a, mode="lines", name=f"{g} · AUC {decimal(auc(f, a), 2)}",
+                    x=f, y=a, mode="lines", name=f"{g} (AUC {decimal(area, 2)})",
                     line=dict(color=t.COLORES_GAS[g], width=3.5 if g == gas else 1.5),
                     opacity=1 if g == gas else 0.45,
                     hovertemplate="Falsas alarmas %{x:.1%}<br>Detección %{y:.1%}<extra>" + g + "</extra>"))
@@ -408,19 +399,20 @@ elif vista == VISTAS[1]:
         detectadas = int(round(aciertos[punto] * reales.sum()))
         alarmas = int(round(falsos[punto] * (~reales).sum()))
         a, b = st.columns(2)
-        a.metric("Detectadas", f"{miles(detectadas)} / {miles(reales.sum())}", border=True)
+        a.metric("Detectadas", miles(detectadas), border=True)  # el total va en la nota: aquí no cabe
         b.metric("Se escapan", miles(reales.sum() - detectadas), border=True)
         a.metric("Falsas alarmas", miles(alarmas), border=True)
         precision = detectadas / (detectadas + alarmas) if detectadas + alarmas else 0
         b.metric("Alarmas ciertas", f"{precision:.0%}", border=True)
-        nota(f"Para detectar al menos el <b>{objetivo}%</b> del {gas.lower()} hay que aceptar "
+        nota(f"Para detectar al menos el <b>{objetivo}%</b> del {gas.lower()} "
+             f"(aquí, <b>{miles(detectadas)} de {miles(reales.sum())}</b> mediciones) hay que aceptar "
              f"<b>{miles(alarmas)}</b> falsas alarmas. Con un gas peligroso se prefiere no dejar escapar ninguno; "
              "si parar la línea es caro, se baja la exigencia.", titulo="La decisión")
     st.caption("El AUC va de 0,5 (azar) a 1 (separa perfectamente). El umbral se aplica a la puntuación del modelo "
                "para **un** gas y no cambia las predicciones de la matriz. Aquí se explora sobre el propio test: "
                "en producción habría que fijarlo con un lote de validación anterior.")
 
-# ------------------------------------------------------- ajustar parámetros
+# Ajustar parámetros
 elif vista == VISTAS[2]:
     entrenamiento = config["lotes_train"]
     if len(entrenamiento) < 2:
@@ -469,7 +461,7 @@ elif vista == VISTAS[2]:
         textposition="outside", cliponaxis=False,
         marker=dict(color=[t.CIAN if f is mejor_fila else t.BORDE for f in filas], cornerradius=4),
         hovertemplate=parametro + " = %{x}<br>macro-F1 %{y:.3f}<extra></extra>"))
-    fig.update_layout(title=f"Macro-F1 en el lote de validación ({validacion}) · en cian, el elegido",
+    fig.update_layout(title=f"Macro-F1 en el lote de validación ({validacion}). En cian, el elegido",
                       xaxis=dict(title=parametro, type="category"), yaxis=dict(range=[0, 1.1]), bargap=0.4)
     grafico(fig, alto=360, alt="Macro-F1 de validación para cada valor del parámetro")
 
@@ -479,8 +471,8 @@ elif vista == VISTAS[2]:
     cambio = m_nuevo["macro_f1"] - metricas["macro_f1"]
     a, b, c = st.columns(3)
     a.metric("Valor elegido en validación", f"{parametro} = {texto_valor(mejor_fila['valor'])}", border=True)
-    b.metric("Macro-F1 en test · antes", decimal(metricas["macro_f1"]), border=True)
-    c.metric("Macro-F1 en test · con el elegido", decimal(m_nuevo["macro_f1"]), f"{cambio:+.3f}", border=True)
+    b.metric("Macro-F1 en test antes", decimal(metricas["macro_f1"]), border=True)
+    c.metric("Macro-F1 en test con el elegido", decimal(m_nuevo["macro_f1"]), f"{cambio:+.3f}", border=True)
     if cambio > 0.005:
         lectura = "El valor elegido en validación <b>también mejora en el test</b>."
     elif cambio < -0.005:
@@ -491,7 +483,7 @@ elif vista == VISTAS[2]:
     nota(lectura + " Si eliges el valor mirando el test, el resultado saldrá demasiado optimista.",
          titulo="Qué nos dice", color=t.NARANJA)
 
-# --------------------------------------------------- comparar experimentos
+# Comparar experimentos
 else:
     historial = pd.DataFrame([e for e in st.session_state.lab_experimentos if e["Tarea"] == CLASIFICAR])
     historial = historial.dropna(axis=1, how="all").drop(columns="Tarea")
@@ -518,14 +510,14 @@ else:
         "Segundos": st.column_config.NumberColumn(format="%.1f s")})
 
     comparables = historial[historial["Test"] == lista_lotes(config["lotes_test"])]
-    st.markdown(f"**Calidad frente a coste** · solo experimentos evaluados en el test "
-                f"{lista_lotes(config['lotes_test'])}")
+    st.markdown(f"**Calidad frente a coste** (solo los experimentos evaluados en el test "
+                f"{lista_lotes(config['lotes_test'])})")
     fig = go.Figure(go.Scatter(
         x=comparables["Segundos"], y=comparables["Macro-F1"], mode="markers+text",
         text=[f"#{n} {m}" for n, m in zip(comparables["Nº"], comparables["Modelo"])], textposition="top center",
         marker=dict(size=16, color=t.CIAN, line=dict(color=t.FONDO, width=2)),
         customdata=comparables[["Train", "Parámetros", "Ponderado", "Variables"]],
-        hovertemplate="%{text}<br>Train %{customdata[0]} · %{customdata[1]} · ponderado: %{customdata[2]}"
+        hovertemplate="%{text}<br>Train %{customdata[0]}, %{customdata[1]}, ponderado: %{customdata[2]}"
                       "<br>%{customdata[3]}"
                       "<br>macro-F1 %{y:.3f} en %{x:.1f} s<extra></extra>"))
     margen = max(float(comparables["Segundos"].max()), 1.0)

@@ -1,7 +1,4 @@
 """Métricas en el formato común.
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: calcular_metricas(y_real, y_pred), calcular_error(y_real, y_pred).
 """
 import numpy as np
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, mean_absolute_error

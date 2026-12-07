@@ -1,7 +1,5 @@
 """Cliente HTTP para la API BentoML local.
 
-Responsable: Persona 4 (Ane).
-Funciones públicas: predecir(features, url), predecir_tabla(tabla, url), api_disponible(url).
 Errores: ErrorAPI (cualquier problema) y ErrorConexion (la API no responde).
 """
 

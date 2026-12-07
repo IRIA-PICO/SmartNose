@@ -1,7 +1,4 @@
 """Tests de src/preprocessing.py (usan datos sintéticos: no necesitan descargar nada).
-
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: ninguna (tests de pytest).
 """
 import joblib
 import numpy as np
@@ -16,7 +13,7 @@ def test_columna_y_su_inversa():
     assert pp.columna(2, 1) == "feature_9"
     assert pp.columna(16, 8) == "feature_128"
     assert pp.sensor_y_caracteristica("feature_9") == (2, 1)
-    assert pp.nombre_legible("feature_9") == "S02 · ΔR estacionario"
+    assert pp.nombre_legible("feature_9") == "S02 (ΔR estacionario)"
     with pytest.raises(ValueError):
         pp.columna(17, 1)
 

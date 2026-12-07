@@ -1,7 +1,5 @@
 """Descarga los 10 .dat de UCI y guarda o comprueba sus hashes SHA-256.
 
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: main().
 Uso: python scripts/download_data.py [ruta_al_zip_local]
 """
 import hashlib

@@ -1,7 +1,4 @@
 """Tests de src/exploratory_analysis.py (datos sintéticos, y algunos con los datos reales si existen).
-
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: ninguna (tests de pytest).
 """
 import numpy as np
 import pandas as pd

@@ -1,16 +1,11 @@
-"""Piezas de interfaz reutilizables de SmartNose (cabeceras, tarjetas, notas...).
+"""Piezas de la interfaz que usan todas las páginas: cabeceras, tarjetas, KPIs, notas...
 
-Responsable: Persona 3 (Iria).
+Cada función pinta un trozo de HTML con clases CSS (sn-tarjeta, sn-kpi...). Cómo se ven esas
+clases está escrito una sola vez en ESTILO_CSS, así todas las páginas se ven iguales.
 
-Idea general: cada función devuelve o pinta un trozo de HTML con clases CSS
-("sn-tarjeta", "sn-kpi"...). El aspecto de esas clases se define UNA vez en
-ESTILO_CSS, así todas las páginas se ven iguales.
-
-Uso típico al principio de cada página:
-
-    from components.ui import configurar_pagina, cabecera
-    configurar_pagina("Sensor Explorer", "🔬")
-    cabecera("01 · Exploración", "Sensor Explorer", "Texto de introducción")
+Cada página empieza más o menos así:
+    configurar_pagina("Sensor Explorer")
+    cabecera("01 - Exploración", "Exploración <em>De Sensor</em>", "Texto de introducción")
 """
 from pathlib import Path
 
@@ -61,7 +56,7 @@ ESTILO_CSS = f"""
 /* Títulos con la tipografía de la presentación */
 h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 
-/* ---- Cabecera de página: "SMARTNOSE ........ 01 · DATASET" ---- */
+/* Cabecera de cada página */
 .sn-barra {{
   display: flex; justify-content: space-between; align-items: center;
   font-size: .72rem; font-weight: 700; letter-spacing: .28em;
@@ -75,7 +70,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-titulo em {{ font-style: normal; color: var(--sn-naranja); }}
 .sn-subtitulo {{ color: var(--sn-suave); font-size: 1.05rem; max-width: 60ch; margin: 0; }}
 
-/* ---- Portada (Home) ---- */
+/* Portada (Home) */
 .sn-eyebrow {{
   font-size: .72rem; font-weight: 700; letter-spacing: .28em;
   text-transform: uppercase; color: var(--sn-cian);
@@ -87,7 +82,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-hero span {{ color: var(--sn-cian); }}
 .sn-pregunta {{ font-size: 1.35rem; color: var(--sn-texto); max-width: 28ch; line-height: 1.35; }}
 
-/* ---- Títulos de sección ---- */
+/* Títulos de sección */
 .sn-h2 {{
   display: flex; align-items: baseline; gap: .8rem;
   font-size: 1.35rem; font-weight: 800; color: var(--sn-texto);
@@ -95,14 +90,14 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 }}
 .sn-h2 .sn-num {{ font-size: .75rem; letter-spacing: .2em; color: var(--sn-cian); font-weight: 700; }}
 
-/* ---- Tarjetas genéricas ---- */
+/* Tarjetas genéricas */
 .sn-tarjeta {{
   background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,0)), var(--sn-tarjeta);
   border: 1px solid var(--sn-borde); border-radius: 14px;
   padding: 1.1rem 1.2rem; height: 100%;
 }}
 
-/* ---- KPI: línea de color arriba + número grande (diapositiva 2) ---- */
+/* KPI: línea de color arriba + número grande (diapositiva 2) */
 .sn-kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }}
 .sn-kpi {{ position: relative; padding-top: .9rem; min-width: 0; container-type: inline-size; }}
 /* la línea de color se "dibuja" de izquierda a derecha al aparecer */
@@ -119,18 +114,17 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-kpi .etiqueta {{ color: var(--sn-suave); font-size: .85rem; margin-top: .45rem; }}
 .sn-kpi .detalle {{ color: var(--sn-apagado); font-size: .75rem; margin-top: .15rem; }}
 
-/* ---- Pasos "cómo funciona" ---- */
+/* Pasos "cómo funciona" */
 .sn-pasos {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }}
 .sn-paso .num {{ color: var(--sn-cian); font-weight: 700; font-size: .8rem; letter-spacing: .15em; }}
 .sn-paso .nombre {{ color: var(--sn-texto); font-weight: 700; font-size: 1.05rem; margin: .35rem 0 .3rem 0; }}
 .sn-paso .texto {{ color: var(--sn-suave); font-size: .9rem; line-height: 1.45; }}
 
-/* ---- Tarjetas de módulo con su estado ---- */
+/* Tarjetas de módulo con su estado */
 .sn-modulo .cabeza {{ display: flex; flex-direction: column; align-items: flex-start; gap: .55rem; }}
 .sn-modulo .nombre {{ font-weight: 700; font-size: 1.1rem; color: var(--sn-texto); }}
 .sn-modulo {{ min-height: 205px; }}
 .sn-modulo .texto {{ color: var(--sn-suave); font-size: .88rem; margin: .5rem 0 .6rem 0; line-height: 1.45; }}
-.sn-modulo .quien {{ color: var(--sn-apagado); font-size: .75rem; }}
 .sn-estado {{
   display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap;
   font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
@@ -144,7 +138,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-estado.dev {{ color: var(--sn-cian); }}
 .sn-estado.pend {{ color: var(--sn-naranja); }}
 
-/* ---- Línea de tiempo de fiabilidad: un "sensor" por lote ---- */
+/* Línea de tiempo de fiabilidad: un "sensor" por lote */
 .sn-pista {{ overflow-x: auto; padding: .6rem .8rem; }}
 .sn-fila {{
   display: grid; grid-template-columns: 140px repeat(var(--n), minmax(66px, 1fr));
@@ -165,7 +159,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-nodo .val {{ font-size: .85rem; font-weight: 700; color: var(--sn-texto); margin-top: .3rem; }}
 .sn-nodo .est {{ font-size: .6rem; letter-spacing: .06em; text-transform: uppercase; color: var(--sn-suave); }}
 
-/* ---- Veredicto: la conclusión principal de la pantalla ---- */
+/* Veredicto: la conclusión principal de la pantalla */
 .sn-veredicto {{
   border: 1px solid var(--sn-borde); border-radius: 16px; padding: 1.2rem 1.4rem;
   background: radial-gradient(600px 200px at 0% 0%, rgba(79,201,240,.12), transparent 70%), var(--sn-tarjeta);
@@ -178,7 +172,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-veredicto ul {{ margin: 0; padding-left: 1.1rem; color: var(--sn-suave); line-height: 1.6; font-size: .93rem; }}
 .sn-veredicto b {{ color: var(--sn-texto); }}
 
-/* ---- Chips de gases con punto brillante ---- */
+/* Chips de gases con punto brillante */
 .sn-chips {{ display: flex; flex-wrap: wrap; gap: 8px; }}
 .sn-chip {{
   display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem;
@@ -190,7 +184,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-chip i {{ width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c);
   animation: sn-respirar 3.2s ease-in-out infinite; animation-delay: var(--retraso, 0s); }}
 
-/* ---- Notas de interpretación ---- */
+/* Notas de interpretación */
 .sn-nota {{
   border-left: 3px solid var(--nota-color, var(--sn-cian));
   background: rgba(79,201,240,.05); border-radius: 0 10px 10px 0;
@@ -201,7 +195,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 .sn-nota .tit {{ display: block; font-size: .68rem; font-weight: 700; letter-spacing: .2em;
   text-transform: uppercase; color: var(--nota-color, var(--sn-cian)); margin-bottom: .25rem; }}
 
-/* ---- Etiqueta pequeña tipo "FILTROS" en la barra lateral ---- */
+/* Etiqueta pequeña tipo "FILTROS" en la barra lateral */
 .sn-etiqueta {{ font-size: .7rem; font-weight: 700; letter-spacing: .24em;
   text-transform: uppercase; color: var(--sn-cian); margin: .4rem 0 .2rem 0; }}
 
@@ -219,9 +213,8 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 [data-testid="stPageLink"] a {{ transition: border-color .25s, background .25s; }}
 [data-testid="stPageLink"] a:hover {{ border-color: var(--sn-cian); background: rgba(79,201,240,.06); }}
 
-/* ================= Movimiento =================
-   Todo aparece con un fundido suave hacia arriba; las tarjetas se elevan al pasar el ratón.
-   Si el sistema pide "reducir movimiento", se desactiva todo (al final). */
+/* Animaciones: todo aparece subiendo un poco y las tarjetas se levantan al pasar el ratón.
+   Si el ordenador tiene activado "reducir movimiento", se quitan (está al final del todo). */
 @keyframes sn-entrar {{ from {{ opacity: 0; transform: translateY(12px); }} to {{ opacity: 1; transform: none; }} }}
 @keyframes sn-linea {{ from {{ transform: scaleX(0); }} to {{ transform: scaleX(1); }} }}
 @keyframes sn-respirar {{ 0%, 100% {{ transform: scale(1); opacity: .85; }} 50% {{ transform: scale(1.35); opacity: 1; }} }}
@@ -269,7 +262,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 }}
 .sn-portada > :not(.sn-moleculas) {{ position: relative; z-index: 1; }}
 
-/* ---- Resultado de Live Prediction: el gas "olido" con ondas de su color ---- */
+/* Resultado de Live Prediction: el gas "olido" con ondas de su color */
 .sn-olfato {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }}
 .sn-olfato > div {{
   min-width: 0; border: 1px solid var(--sn-borde); border-radius: 16px; padding: 1.1rem 1.2rem;
@@ -301,7 +294,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; font-weight: 800 !important; }}
 def configurar_pagina(titulo, icono="🔬"):
     """Primera llamada de cada página: título de pestaña, ancho, logo, CSS y plantilla de gráficos."""
     st.set_page_config(
-        page_title=f"{titulo} · SmartNose",
+        page_title=f"{titulo} - SmartNose",
         page_icon=str(CARPETA_ASSETS / "icono.svg"),
         layout="wide",
     )
@@ -312,7 +305,7 @@ def configurar_pagina(titulo, icono="🔬"):
 
 
 def cabecera(seccion, titulo, subtitulo=""):
-    """Cabecera de página: barra "SMARTNOSE · sección", título grande y subtítulo.
+    """Cabecera de la página: el rótulo de SmartNose con la sección, el título grande y el subtítulo.
 
     En el título puedes resaltar una palabra en naranja con <em>palabra</em>.
     """
@@ -404,10 +397,9 @@ def etiqueta(texto):
 
 
 def grafico(figura, alto=None, alt=None, key=None):
-    """Muestra un gráfico de Plotly respetando NUESTRA plantilla.
+    """Muestra un gráfico de Plotly con nuestra plantilla.
 
-    Importante: theme=None evita que Streamlit sustituya nuestros colores
-    por los suyos.
+    Con theme=None Streamlit no cambia nuestros colores por los suyos.
     """
     if alto is not None:
         figura.update_layout(height=alto)

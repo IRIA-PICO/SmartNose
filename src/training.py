@@ -1,9 +1,4 @@
 """Entrenamiento de modelos.
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: crear_modelo(nombre, params), entrenar(datos, config),
-    crear_modelo_regresion(nombre, params), entrenar_concentracion(datos, config),
-    calcular_pesos(lotes), guardar_modelo(pipeline, ruta), cargar_modelo(ruta).
 """
 from pathlib import Path
 

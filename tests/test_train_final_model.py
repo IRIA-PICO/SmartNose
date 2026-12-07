@@ -1,8 +1,5 @@
 """Tests del script del modelo final (scripts/train_final_model.py) y de cómo lo carga la API.
 
-Responsable: Persona 2 (Lucía Díez) y Persona 4 (Ane).
-Funciones públicas: ninguna (tests de pytest).
-
 Usan datos sintéticos y un almacén de BentoML temporal, así que no tocan los modelos
 guardados en el ordenador ni necesitan descargar nada.
 """

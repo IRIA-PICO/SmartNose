@@ -1,7 +1,4 @@
 """Tests de src/drift_analysis.py (usan datos sintéticos: no necesitan descargar nada).
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: ninguna (tests de pytest).
 """
 import pandas as pd
 import pytest

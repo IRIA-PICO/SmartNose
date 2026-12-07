@@ -1,15 +1,8 @@
 """Preparación de la tabla limpia: columnas, división por lotes y preprocesado.
 
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: separar_xy(datos), columna(sensor, caracteristica),
-    columnas_de_sensor(sensor), columnas_de_sensores(sensores, caracteristicas),
-    nombre_legible(columna), dividir_por_lotes(datos, lotes_train, lotes_test),
-    log_firmada(X), crear_preprocesador(transformar_log).
-
-Idea clave: aquí NO se elimina ninguna fila. Solo se ofrecen herramientas para
-separar X e y, elegir columnas, dividir por tiempo y escalar sin filtrar información
-del futuro. El preprocesador se pensó para ser el primer paso del Pipeline que entrena
-la Persona 2 (así la API aplica exactamente lo mismo que el entrenamiento).
+Aquí no se borra ninguna fila: solo hay funciones para separar X e y, elegir columnas,
+dividir por lotes y escalar sin usar información del futuro. El preprocesador es el primer
+paso del Pipeline del modelo, así la API hace justo lo mismo que al entrenar.
 """
 import numpy as np
 from sklearn.pipeline import Pipeline
@@ -75,11 +68,14 @@ def sensor_y_caracteristica(nombre_columna):
 
 
 def nombre_legible(nombre_columna):
-    """"feature_9" -> "S02 · ΔR estacionario". Otras columnas se devuelven igual."""
+    """Nombre de una feature con su sensor y su característica (feature_9 es "S02 (ΔR estacionario)").
+
+    Las demás columnas se devuelven igual.
+    """
     if not nombre_columna.startswith("feature_"):
         return nombre_columna
     sensor, caracteristica = sensor_y_caracteristica(nombre_columna)
-    return f"S{sensor:02d} · {CARACTERISTICAS[caracteristica]}"
+    return f"S{sensor:02d} ({CARACTERISTICAS[caracteristica]})"
 
 
 def separar_xy(datos, columnas=None):

@@ -1,7 +1,5 @@
 """Carga de los 10 lotes originales y creación de la tabla limpia.
 
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: cargar_lote(ruta), cargar_todos().
 Uso: python -m src.data_loader
 """
 from pathlib import Path

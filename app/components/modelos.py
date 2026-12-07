@@ -1,7 +1,6 @@
 """Entrenamientos con caché y gráficos compartidos por Drift Monitor y Model Lab.
 
-Responsable: Persona 3 (Iria).
-Aquí no hay algoritmos: todo el entrenamiento y las métricas salen de src/ (Persona 2).
+Aquí no hay algoritmos: el entrenamiento y las métricas salen de src/.
 Este módulo solo guarda en caché los resultados y los dibuja.
 """
 import time
@@ -48,14 +47,14 @@ def lista_lotes(lotes):
     return ", ".join(map(str, lotes))
 
 
-# --- Cálculos con caché ------------------------------------------------------
+# Cálculos con caché
 # persist="disk": los resultados de la deriva sobreviven aunque se cierre la app
 @st.cache_data(show_spinner=False, persist="disk")
 def resultados_estrategia(modelo, params, lotes_train, lotes_test, estrategia, version):
     """Métricas completas de cada lote con una estrategia, y los segundos que ha tardado.
 
-    Usa metricas_por_lote (la base de evolucion_por_lote y f1_gases_por_lote), así con un
-    solo entrenamiento salen la evolución, el F1 por gas y las matrices de confusión.
+    Usa metricas_por_lote, así con un solo entrenamiento salen la evolución, el F1 de cada gas
+    y las matrices de confusión.
     """
     config = {"modelo": modelo, "params": params,
               "lotes_train": list(lotes_train), "lotes_test": list(lotes_test)}
@@ -92,7 +91,7 @@ def regresor(config, version):
     return pipeline, metricas, time.perf_counter() - inicio
 
 
-# --- Gráficos compartidos ----------------------------------------------------
+# Gráficos que usan Drift Monitor y Model Lab
 def fig_matriz_confusion(matriz, en_porcentaje=True, titulo="Matriz de confusión"):
     """matriz es la 6×6 de calcular_metricas (códigos 1-6, filas = gas real)."""
     matriz = np.array(matriz, dtype=float)
@@ -101,7 +100,7 @@ def fig_matriz_confusion(matriz, en_porcentaje=True, titulo="Matriz de confusió
     texto = []
     for i in range(len(matriz)):
         if totales[i, 0] == 0:
-            texto.append(["·"] * len(matriz))
+            texto.append([""] * len(matriz))  # la fila ya dice "(ausente)"
         elif en_porcentaje:
             texto.append([f"{v:.0f}%" if v >= 0.5 else "" for v in porcentajes[i]])
         else:

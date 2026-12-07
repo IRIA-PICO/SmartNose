@@ -1,7 +1,4 @@
 """Test de humo de src/eda_plots.py: cada función debe devolver una figura de Plotly.
-
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas: ninguna (tests de pytest). Se salta si Plotly no está instalado.
 """
 import pytest
 
@@ -34,3 +31,9 @@ def test_todas_las_figuras(datos_sinteticos):
     ]
     for figura in figuras:
         assert isinstance(figura, go.Figure)
+
+
+def test_gas_por_lote_sin_gases_vacios(datos_sinteticos):
+    sin_acetona = datos_sinteticos[datos_sinteticos["gas_name"] != "Acetona"]
+    figura = ep.fig_gas_por_lote(sin_acetona)
+    assert "Acetona" not in [traza.name for traza in figura.data] #un gas filtrado no sale en la leyenda

@@ -1,7 +1,4 @@
 """Tests de src/training.py (usan datos sintéticos: no necesitan descargar nada).
-
-Responsable: Persona 2 (Lucía Díez).
-Funciones públicas: ninguna (tests de pytest).
 """
 import numpy as np
 import pandas as pd

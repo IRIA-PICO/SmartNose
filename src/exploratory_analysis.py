@@ -1,22 +1,6 @@
 """Análisis exploratorio reutilizable: lo usan el notebook y las pestañas de Streamlit.
 
-Responsable: Persona 1 (Lucía Barañano).
-Funciones públicas:
-  Distribuciones y calidad:
-    resumen_lotes(datos), mediciones_por_gas(datos), resumen_concentraciones(datos),
-    gases_ausentes_por_lote(datos), calidad_datos(datos), estadisticas_descriptivas(datos)
-  Valores atípicos (solo se detectan, nunca se borran):
-    resumen_outliers(datos), outliers_por_grupo(por_fila, datos, por)
-  Correlaciones y redundancia entre sensores:
-    matriz_correlacion(datos), redundancia_sensores(datos), pares_redundantes(matriz),
-    grupos_redundantes(matriz)
-  PCA y deriva:
-    pca_proyeccion(datos), varianza_explicada(datos), deriva_pca(coords),
-    deriva_por_sensor(datos, gas)
-  Relevancia de sensores:
-    importancia_features(datos), importancia_sensores(datos), importancia_por_lote(datos)
-
-Todas devuelven DataFrames, Series o diccionarios (no dibujan nada: los gráficos están en
+Las funciones devuelven DataFrames, Series o diccionarios (no dibujan nada: los gráficos están en
 src/eda_plots.py). Ninguna modifica la tabla que reciben.
 """
 import numpy as np
@@ -32,14 +16,11 @@ from src.preprocessing import (N_CARACTERISTICAS, N_SENSORES, columna, crear_pre
 # Nombres de los gases en el orden de sus códigos (1 a 6)
 ORDEN_GASES = [GAS_NAMES[codigo] for codigo in sorted(GAS_NAMES)]
 
-
 def _etiqueta_sensor(sensor):
     return f"S{sensor:02d}"
 
 
-# ---------------------------------------------------------------------------
 # Distribuciones y calidad de los datos
-# ---------------------------------------------------------------------------
 def resumen_lotes(datos):
     """Tabla de mediciones por lote (filas) y gas (columnas), con una columna "total"."""
     tabla = pd.crosstab(datos["batch"], datos["gas_name"])
@@ -127,9 +108,7 @@ def estadisticas_descriptivas(datos, columnas=None):
     return tabla
 
 
-# ---------------------------------------------------------------------------
 # Valores atípicos (outliers): se detectan y se miden, NO se eliminan
-# ---------------------------------------------------------------------------
 def resumen_outliers(datos, factor=1.5, por_gas=False, columnas=None):
     """Marca los valores atípicos con la regla del rango intercuartílico (IQR).
 
@@ -170,9 +149,7 @@ def outliers_por_grupo(por_fila, datos, por="batch"):
     return por_fila.groupby(datos[por]).mean()
 
 
-# ---------------------------------------------------------------------------
 # Correlaciones y redundancia entre sensores
-# ---------------------------------------------------------------------------
 def matriz_correlacion(datos, columnas=None, metodo="spearman"):
     """Matriz de correlación entre features.
 
@@ -245,9 +222,7 @@ def grupos_redundantes(matriz, umbral=0.95):
     return [g for g in grupos.values() if len(g) > 1]
 
 
-# ---------------------------------------------------------------------------
 # PCA y deriva
-# ---------------------------------------------------------------------------
 def pca_proyeccion(datos, n_componentes=2, columnas=None, transformar_log=True, lotes_ajuste=None):
     """Proyecta las mediciones con PCA (Análisis de Componentes Principales).
 
@@ -349,16 +324,14 @@ def deriva_por_sensor(datos, gas, caracteristica=1, referencia=None, rango_conce
     return cambio.T.rename_axis(index="sensor", columns="lote")
 
 
-# ---------------------------------------------------------------------------
 # Relevancia de los sensores
-# ---------------------------------------------------------------------------
 def importancia_features(datos, metodo="anova", lotes=None, transformar_log=True):
     """Puntuación de cada una de las 128 features para distinguir los gases.
 
     metodo="anova": estadístico F de ANOVA (cuánto se separan las medias de los gases frente
         a lo que varían dentro de cada gas). Rápido y fácil de explicar.
     metodo="random_forest": importancia de Random Forest (100 árboles, semilla fija).
-    lotes: lista de lotes con los que calcularla. IMPORTANTE: para elegir sensores y luego
+    lotes: lista de lotes con los que calcularla. Ojo: para elegir sensores y luego
         evaluar modelos, usa solo los lotes de entrenamiento; si no, se cuela información
         del futuro en la selección.
     """
