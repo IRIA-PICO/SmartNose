@@ -1,7 +1,5 @@
 # Datos
 
-**Responsable:** Persona 1 (Lucía Barañano).
-
 ## Origen
 - UCI, id 270: *Gas Sensor Array Drift Dataset at Different Concentrations* (**no** la versión sin concentraciones).
 - Página: https://archive.ics.uci.edu/dataset/270/gas+sensor+array+drift+dataset+at+different+concentrations
@@ -41,7 +39,7 @@ Mediciones por lote (las columnas 1-6 son los códigos de gas de los archivos):
 | 9 | 61 | 55 | 100 | 75 | 78 | 101 | 470 |
 | 10 | 600 | 600 | 600 | 600 | 600 | 600 | 3600 |
 
-## Nombre de cada código de gas (duda resuelta y confirmada por el equipo)
+## Nombre de cada código de gas
 El texto de la página de UCI dice: 1 Etanol, 2 Etileno, 3 Amoníaco, 4 Acetaldehído, 5 Acetona, 6 Tolueno.
 Pero las **tablas de recuentos por gas y lote** de UCI y de *Data in Brief* (Fonollosa et al., 2015) no cuadran con esa
 codificación. Si se comparan gas a gas con los archivos, las cifras solo coinciden así:
@@ -62,9 +60,8 @@ usa este dataset (arXiv 1505.06405, tabla I) enumera las columnas en el mismo or
 Etanol, Etileno, Amoníaco, Tolueno. La comprobación se puede repetir en el apartado 1.2 del notebook y en
 `tests/test_exploratory.py`.
 
-**Qué cambia:** solo los nombres (`GAS_NAMES` en `src/contracts.py`). Los modelos trabajan con el código. Hay que
-regenerar el parquet (`python -m src.data_loader`) para que `gas_name` salga con los nombres nuevos.
-**Pendiente:** confirmarlo con la tabla del artículo original (Vergara et al., 2012) o con la profesora, y avisar al equipo
-(`contracts.py` es de la Persona 2). Si se decidiera volver a la codificación anterior, basta con restaurar ese diccionario.
+Por eso usamos la codificación de los recuentos (`GAS_NAMES` en `src/contracts.py`). Solo cambian los nombres: los
+modelos trabajan con el código. Si alguna vez hubiera que volver a la del texto de UCI, bastaría con cambiar ese
+diccionario y regenerar la tabla limpia (`python -m src.data_loader`).
 Los rangos de concentración tampoco los resuelven: los observados por código (mín-máx, ppmv) son 1: 2,5-600; 2: 2,5-300;
 3: 2,5-1000; 4: 2,5-300; 5: 10-1000; 6: 1-230 y no coinciden del todo con los que publica UCI.

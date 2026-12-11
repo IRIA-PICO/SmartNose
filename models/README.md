@@ -1,7 +1,5 @@
 # Modelos
 
-**Responsable:** Persona 2 (Lucía Díez).
-
 El modelo final se entrena y se guarda con un script, desde la raíz del proyecto (antes hace falta la tabla limpia,
 ver el README principal):
 
@@ -17,7 +15,7 @@ El script usa la configuración `MODELO_FINAL` de `src/contracts.py` y guarda el
 - **En esta carpeta**, como `smartnose_pipeline.joblib` (ver `MODEL_PATH`), para el notebook y la app.
 
 Los dos son el pipeline completo (preprocesado y modelo), así que se le mandan las 128 features originales sin escalar
-nada a mano. Ninguno se sube a git: cada persona ejecuta el script en su ordenador.
+nada a mano. Ninguno se sube a git: el script se ejecuta en cada ordenador.
 
 ## Modelo final
 
